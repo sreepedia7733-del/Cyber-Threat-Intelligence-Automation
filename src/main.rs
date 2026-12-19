@@ -50,6 +50,7 @@ fn main() -> Result<()> {
                 reporting_date,
                 &output,
                 app_config.publication.minimum_verified_stories,
+                app_config.publication.maximum_stories,
             )?;
             println!("Research report written to {}", output_path.display());
             println!("Discovered stories remain pending review until an analyst verifies them.");
