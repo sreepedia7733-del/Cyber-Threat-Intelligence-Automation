@@ -1,6 +1,6 @@
 # Cyber Threat Intelligence Automation
 
-A Rust-based foundation for a cybersecurity intelligence research and YouTube production pipeline.
+A Rust-based cybersecurity intelligence research and YouTube production pipeline.
 
 **Repository:** [sreepedia7733-del/Cyber-Threat-Intelligence-Automation](https://github.com/sreepedia7733-del/Cyber-Threat-Intelligence-Automation)
 
@@ -12,8 +12,8 @@ The workflow is designed to persist each stage and resume from the last successf
 
 ## Phase plan
 
-1. **Foundation (current):** Rust application, configuration, tests and CI.
-2. Research and verification engine.
+1. **Foundation:** Rust application, configuration, tests and CI.
+2. **Research and verification engine (current):** RSS candidate discovery, IST reporting window, evidence metadata, deterministic story IDs and a strict non-automatic verification state.
 3. Google Sheets integration and durable workflow state.
 4. Narration and audio generation.
 5. Whiteboard video production and end card.
@@ -21,33 +21,49 @@ The workflow is designed to persist each stage and resume from the last successf
 7. YouTube upload and scheduling.
 8. End-to-end testing, recovery and daily automation.
 
+## Phase 2: research
+
+Run the collector:
+
+```bash
+cargo run -- research --date 2026-12-19
+```
+
+Omit `--date` to use the current Asia/Kolkata calendar date. The source registry is `config/sources.toml`; application settings are in `config/default.toml`. Output is written to `output/research/research-YYYY-MM-DD.json`.
+
+The collection window is the complete reporting date from 00:00:00 IST inclusive to the following midnight exclusive. Each record keeps publication and feed-update timestamps separately. The actual incident date is left unset unless later established by research; it must not be inferred from the article date.
+
+### Verification and publishing safeguards
+
+- RSS is a discovery mechanism, not proof that a claim is true.
+- Every collected story starts as `pending_review`; the collector never auto-verifies stories.
+- Analysts must validate claims against primary evidence and independent corroboration, record evidence URLs, and document unresolved contradictions.
+- Preserve original publication date, latest update date, and actual incident date as distinct fields.
+- SOC analysis and MITRE ATT&CK technique IDs are deliberately left empty until supported by evidence. Do not guess mappings.
+- The publication gate counts only records whose verification status is explicitly `verified`. The research-only collector cannot pass that gate by itself.
+- Feed failures are logged and do not discard results from successful sources.
+
+**Current limitation:** Phase 2 implements feed collection and candidate structuring. It does not yet perform automated claim-level verification, SOC assessment, ATT&CK mapping, durable workflow-state storage, or publishing. Those require subsequent implementation and review.
+
 ## Requirements
 
 - Rust stable toolchain
 - Cargo
+- Network access to configured RSS feeds
 
-## Run locally
+## Local checks
 
 ```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets
+cargo build --release
 cargo run -- status
 cargo run -- validate-config
-cargo fmt --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test
 ```
 
-## Schedule and safety
+## Schedule and security
 
-The target publication time is **06:00 Asia/Kolkata (IST)**, equivalent to **00:30 UTC**. The production workflow is intentionally manual-only in Phase 1. No live research, paid API, or YouTube publishing integration is activated.
+Target publication time: **06:00 Asia/Kolkata (IST)**, equivalent to **00:30 UTC**. Production scheduling remains disabled until later phases are implemented and tested.
 
-## Configuration and secrets
-
-Non-secret settings live in `config/`. Never commit API keys, OAuth tokens, passwords or `.env` files. Future integrations should use GitHub Actions secrets or an explicitly approved secret store.
-
-## Design principles
-
-- Rust for core application logic and orchestration.
-- Prefer free/open-source components unless a paid service is explicitly approved.
-- Verify claims against primary sources and preserve source URLs and timestamps.
-- Do not publish unverified stories.
-- Make each pipeline stage idempotent and recoverable.
+Never commit API keys, OAuth tokens, passwords or `.env` files. Prefer free/open-source components unless a paid service is explicitly approved.
