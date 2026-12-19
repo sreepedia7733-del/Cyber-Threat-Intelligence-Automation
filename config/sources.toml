@@ -1,0 +1,9 @@
+# Source registry is populated in Phase 2.
+# Each source will later include a name, URL, source_type, trust_tier and enabled flag.
+
+[[sources]]
+name = "CISA Advisories"
+url = "https://www.cisa.gov/news-events/cybersecurity-advisories"
+source_type = "official_advisory"
+trust_tier = "primary"
+enabled = true
