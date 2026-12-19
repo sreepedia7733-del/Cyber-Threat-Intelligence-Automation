@@ -8,7 +8,7 @@ A Rust-based cybersecurity intelligence research and YouTube production pipeline
 
 Research → Verification → Persistent story records → Narration → Audio → Whiteboard video → End card → Thumbnail → SEO metadata → YouTube scheduling.
 
-The workflow is designed to persist each stage and resume from the last successful stage. Publishing must be gated by verification and a minimum of five verified stories.
+The workflow is designed to persist each stage and resume from the last successful stage. Publishing must be gated by verification and at least one verified story.
 
 ## Phase plan
 
@@ -57,7 +57,7 @@ cargo run -- verify-story \
   --analyst-confirmed
 ```
 
-Verification requires two HTTPS evidence URLs on different hosts, analyst notes, SOC analysis and explicit analyst confirmation. ATT&CK IDs are optional; include only techniques supported by evidence. This is analyst-attested verification, not automated fact-checking: the analyst must confirm that evidence actually substantiates the claims. The command records evidence, SOC analysis and technique IDs, then recalculates the configured five-story gate.
+Verification requires two HTTPS evidence URLs on different hosts, analyst notes, SOC analysis and explicit analyst confirmation. ATT&CK IDs are optional; include only techniques supported by evidence. This is analyst-attested verification, not automated fact-checking: the analyst must confirm that evidence actually substantiates the claims. The command records evidence, SOC analysis and technique IDs, then recalculates the configured one-story gate.
 
 **Current limitation:** RSS collection and human-led verification are implemented. Automated claim validation, automated SOC enrichment, persistent multi-stage workflow state, and publishing are not yet implemented. These belong to later phases.
 
