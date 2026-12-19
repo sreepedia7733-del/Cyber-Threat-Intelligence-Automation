@@ -1,0 +1,9 @@
+[application]
+name = "Cyber Threat Intelligence Automation"
+timezone = "Asia/Kolkata"
+language = "en"
+
+[publication]
+time = "06:00"
+minimum_verified_stories = 5
+maximum_stories = 7
