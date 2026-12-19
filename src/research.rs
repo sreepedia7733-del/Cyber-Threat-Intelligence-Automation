@@ -183,16 +183,28 @@ pub fn collect(
     Ok(output_path)
 }
 
-pub fn verify_story(
-    report_path: &Path,
-    story_id: &str,
-    primary_url: &str,
-    corroborating_url: &str,
-    analyst_notes: &str,
-    soc_analysis: &str,
-    mitre_attack: &[String],
-    analyst_confirmed: bool,
-) -> Result<(usize, bool)> {
+pub struct VerificationInput<'a> {
+    pub report_path: &'a Path,
+    pub story_id: &'a str,
+    pub primary_url: &'a str,
+    pub corroborating_url: &'a str,
+    pub analyst_notes: &'a str,
+    pub soc_analysis: &'a str,
+    pub mitre_attack: &'a [String],
+    pub analyst_confirmed: bool,
+}
+
+pub fn verify_story(input: VerificationInput<'_>) -> Result<(usize, bool)> {
+    let VerificationInput {
+        report_path,
+        story_id,
+        primary_url,
+        corroborating_url,
+        analyst_notes,
+        soc_analysis,
+        mitre_attack,
+        analyst_confirmed,
+    } = input;
     anyhow::ensure!(
         analyst_confirmed,
         "verification requires the explicit --analyst-confirmed flag"
@@ -298,8 +310,8 @@ fn fetch_source(
     let mut stories = Vec::new();
 
     for entry in feed.entries {
-        let updated = entry.updated.clone();
-        let published = entry.published.or(updated.clone());
+        let updated = entry.updated;
+        let published = entry.published.or(updated);
         let Some(published) = published else {
             continue;
         };
