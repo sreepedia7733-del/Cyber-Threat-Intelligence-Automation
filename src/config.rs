@@ -35,7 +35,8 @@ impl AppConfig {
         );
         anyhow::ensure!(
             config.publication.minimum_verified_stories > 0
-                && config.publication.minimum_verified_stories <= config.publication.maximum_stories,
+                && config.publication.minimum_verified_stories
+                    <= config.publication.maximum_stories,
             "minimum_verified_stories must be > 0 and <= maximum_stories"
         );
         Ok(config)
