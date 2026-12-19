@@ -14,6 +14,7 @@ use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tracing::{info, warn};
+use url::Url;
 
 #[derive(Debug, Deserialize)]
 pub struct SourceRegistry {
@@ -63,7 +64,7 @@ pub struct Story {
     pub mitre_attack: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ResearchReport {
     pub reporting_date_ist: String,
     pub window_start_utc: DateTime<Utc>,
@@ -171,6 +172,86 @@ pub fn collect(
         "research collection completed"
     );
     Ok(output_path)
+}
+
+
+pub fn verify_story(
+    report_path: &Path,
+    story_id: &str,
+    primary_url: &str,
+    corroborating_url: &str,
+    analyst_notes: &str,
+    soc_analysis: &str,
+    mitre_attack: &[String],
+    analyst_confirmed: bool,
+) -> Result<(usize, bool)> {
+    anyhow::ensure!(analyst_confirmed, "verification requires the explicit --analyst-confirmed flag");
+    anyhow::ensure!(!analyst_notes.trim().is_empty(), "analyst notes are required");
+    anyhow::ensure!(!soc_analysis.trim().is_empty(), "SOC analysis is required");
+
+    let primary = Url::parse(primary_url).context("invalid primary evidence URL")?;
+    let corroborating = Url::parse(corroborating_url).context("invalid corroborating evidence URL")?;
+    anyhow::ensure!(primary.scheme() == "https", "primary evidence must use HTTPS");
+    anyhow::ensure!(corroborating.scheme() == "https", "corroborating evidence must use HTTPS");
+    anyhow::ensure!(
+        primary.host_str() != corroborating.host_str(),
+        "primary and corroborating evidence must come from different hosts"
+    );
+    for technique in mitre_attack {
+        let valid = technique.strip_prefix('T').is_some_and(|tail| {
+            let mut parts = tail.split('.');
+            let base = parts.next().unwrap_or_default();
+            let sub = parts.next();
+            base.len() == 4
+                && base.chars().all(|c| c.is_ascii_digit())
+                && sub.is_none_or(|value| {
+                    value.len() == 3 && value.chars().all(|c| c.is_ascii_digit())
+                })
+                && parts.next().is_none()
+        });
+        anyhow::ensure!(valid, "invalid MITRE ATT&CK technique ID: {technique}");
+    }
+
+    let raw = fs::read_to_string(report_path)
+        .with_context(|| format!("failed to read research report {}", report_path.display()))?;
+    let mut report: ResearchReport =
+        serde_json::from_str(&raw).context("invalid research report JSON")?;
+    let story = report
+        .stories
+        .iter_mut()
+        .find(|story| story.story_id == story_id)
+        .with_context(|| format!("story ID not found: {story_id}"))?;
+
+    story.evidence = vec![
+        EvidenceSource {
+            publisher: primary.host_str().unwrap_or("primary source").to_string(),
+            url: primary.to_string(),
+            source_type: "primary_evidence".to_string(),
+            trust_tier: "primary".to_string(),
+        },
+        EvidenceSource {
+            publisher: corroborating.host_str().unwrap_or("corroborating source").to_string(),
+            url: corroborating.to_string(),
+            source_type: "independent_corroboration".to_string(),
+            trust_tier: "secondary".to_string(),
+        },
+    ];
+    story.verification_notes = vec![analyst_notes.to_string()];
+    story.soc_analysis = Some(soc_analysis.to_string());
+    story.mitre_attack = mitre_attack.to_vec();
+    story.verification_status = VerificationStatus::Verified;
+
+    report.verified_stories = report
+        .stories
+        .iter()
+        .filter(|item| item.verification_status == VerificationStatus::Verified)
+        .count();
+    report.publication_gate_passed = report.verified_stories >= 5;
+    let verified = report.verified_stories;
+    let gate = report.publication_gate_passed;
+    fs::write(report_path, serde_json::to_string_pretty(&report)?)
+        .with_context(|| format!("failed to update {}", report_path.display()))?;
+    Ok((verified, gate))
 }
 
 fn fetch_source(
