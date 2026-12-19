@@ -98,12 +98,12 @@ pub fn collect(
         .context("reporting date out of range")?
         .and_hms_opt(0, 0, 0)
         .context("invalid reporting date")?;
-    let start_utc = Asia_Kolkata
+    let start_utc = Kolkata
         .from_local_datetime(&start_local)
         .single()
         .context("ambiguous reporting-window start")?
         .with_timezone(&Utc);
-    let end_utc = Asia_Kolkata
+    let end_utc = Kolkata
         .from_local_datetime(&end_local)
         .single()
         .context("ambiguous reporting-window end")?
@@ -331,7 +331,7 @@ fn fetch_source(
             latest_update_at: updated.map(|value| value.with_timezone(&Utc)),
             incident_at: None,
             reporting_date_ist: published
-                .with_timezone(&Asia_Kolkata)
+                .with_timezone(&Kolkata)
                 .date_naive()
                 .to_string(),
             evidence: vec![evidence],
@@ -362,12 +362,12 @@ mod tests {
     #[test]
     fn reporting_window_is_full_ist_calendar_day() {
         let date = NaiveDate::from_ymd_opt(2026, 12, 19).unwrap();
-        let start = Asia_Kolkata
+        let start = Kolkata
             .from_local_datetime(&date.and_hms_opt(0, 0, 0).unwrap())
             .single()
             .unwrap()
             .with_timezone(&Utc);
-        let end = Asia_Kolkata
+        let end = Kolkata
             .from_local_datetime(&date.succ_opt().unwrap().and_hms_opt(0, 0, 0).unwrap())
             .single()
             .unwrap()
