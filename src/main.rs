@@ -51,7 +51,7 @@ fn main() -> Result<()> {
                 Some(value) => NaiveDate::parse_from_str(&value, "%Y-%m-%d")
                     .with_context(|| format!("date must be YYYY-MM-DD, got {value}"))?,
                 None => Utc::now()
-                    .with_timezone(&Asia::Kolkata)
+                    .with_timezone(&Kolkata)
                     .date_naive()
                     .pred_opt()
                     .context("could not calculate previous IST reporting date")?,
