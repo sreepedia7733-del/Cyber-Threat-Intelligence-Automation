@@ -222,7 +222,11 @@ pub fn verify_story(
         .find(|story| story.story_id == story_id)
         .with_context(|| format!("story ID not found: {story_id}"))?;
 
-    story.evidence = vec![
+    story.evidence.retain(|item| {
+        item.source_type != "primary_evidence"
+            && item.source_type != "independent_corroboration"
+    });
+    story.evidence.extend(vec![
         EvidenceSource {
             publisher: primary.host_str().unwrap_or("primary source").to_string(),
             url: primary.to_string(),
@@ -235,7 +239,7 @@ pub fn verify_story(
             source_type: "independent_corroboration".to_string(),
             trust_tier: "secondary".to_string(),
         },
-    ];
+    ]);
     story.verification_notes = vec![analyst_notes.to_string()];
     story.soc_analysis = Some(soc_analysis.to_string());
     story.mitre_attack = mitre_attack.to_vec();
