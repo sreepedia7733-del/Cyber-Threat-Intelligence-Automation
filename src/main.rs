@@ -20,9 +20,13 @@ fn main() -> Result<()> {
         Commands::ValidateConfig { path } => {
             let config = config::AppConfig::load(&path)?;
             println!("Configuration valid: {}", path.display());
+            println!("Application: {}", config.application.name);
+            println!("Language: {}", config.application.language);
             println!("Timezone: {}", config.application.timezone);
             println!("Publication target: {}", config.publication.time);
-            println!("Minimum verified stories: {}", config.publication.minimum_verified_stories);
+            println!("Verified-story threshold: {} of up to {} stories",
+                config.publication.minimum_verified_stories,
+                config.publication.maximum_stories);
         }
         Commands::Status => {
             println!("Cyber Threat Intelligence Automation");
