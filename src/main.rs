@@ -39,7 +39,11 @@ fn main() -> Result<()> {
             let reporting_date = match date {
                 Some(value) => NaiveDate::parse_from_str(&value, "%Y-%m-%d")
                     .with_context(|| format!("date must be YYYY-MM-DD, got {value}"))?,
-                None => Utc::now().with_timezone(&Asia::Kolkata).date_naive(),
+                None => Utc::now()
+                    .with_timezone(&Asia::Kolkata)
+                    .date_naive()
+                    .pred_opt()
+                    .context("could not calculate previous IST reporting date")?,
             };
             let output_path = research::collect(
                 &sources,
