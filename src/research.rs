@@ -204,7 +204,7 @@ pub fn verify_story(
             let sub = parts.next();
             base.len() == 4
                 && base.chars().all(|c| c.is_ascii_digit())
-                && sub.is_none_or(|value| {
+                && sub.map_or(true, |value| {
                     value.len() == 3 && value.chars().all(|c| c.is_ascii_digit())
                 })
                 && parts.next().is_none()
