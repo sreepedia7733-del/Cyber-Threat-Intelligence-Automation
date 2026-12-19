@@ -1,9 +1,36 @@
-# Source registry is populated in Phase 2.
-# Each source will later include a name, URL, source_type, trust_tier and enabled flag.
+# RSS sources used for candidate discovery. Discovery is not verification.
+# Primary sources are preferred for confirming the underlying incident or vulnerability.
+[[sources]]
+name = "CISA Cybersecurity Advisories"
+feed_url = "https://www.cisa.gov/cybersecurity-advisories/all.xml"
+source_type = "official_advisory"
+trust_tier = "primary"
+enabled = true
 
 [[sources]]
-name = "CISA Advisories"
-url = "https://www.cisa.gov/news-events/cybersecurity-advisories"
-source_type = "official_advisory"
+name = "The Hacker News"
+feed_url = "https://feeds.feedburner.com/TheHackersNews"
+source_type = "security_news"
+trust_tier = "secondary"
+enabled = true
+
+[[sources]]
+name = "BleepingComputer"
+feed_url = "https://www.bleepingcomputer.com/feed/"
+source_type = "security_news"
+trust_tier = "secondary"
+enabled = true
+
+[[sources]]
+name = "Microsoft Security Response Center"
+feed_url = "https://msrc.microsoft.com/blog/feed/"
+source_type = "vendor_security"
+trust_tier = "primary"
+enabled = true
+
+[[sources]]
+name = "Google Threat Analysis Group"
+feed_url = "https://blog.google/threat-analysis-group/rss/"
+source_type = "threat_research"
 trust_tier = "primary"
 enabled = true
