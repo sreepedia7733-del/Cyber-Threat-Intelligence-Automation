@@ -48,7 +48,30 @@ fn main() -> Result<()> {
                 app_config.publication.minimum_verified_stories,
             )?;
             println!("Research report written to {}", output_path.display());
-            println!("All discovered stories remain pending verification; publishing is not authorized by discovery alone.");
+            println!("Discovered stories remain pending review until an analyst verifies them.");
+        }
+        Commands::VerifyStory {
+            report,
+            story_id,
+            primary_evidence_url,
+            corroborating_evidence_url,
+            analyst_notes,
+            soc_analysis,
+            mitre_attack,
+            analyst_confirmed,
+        } => {
+            let (verified, gate) = research::verify_story(
+                &report,
+                &story_id,
+                &primary_evidence_url,
+                &corroborating_evidence_url,
+                &analyst_notes,
+                &soc_analysis,
+                &mitre_attack,
+                analyst_confirmed,
+            )?;
+            println!("Story verified. Verified stories in report: {verified}");
+            println!("Five-story publication gate: {}", if gate { "PASSED" } else { "NOT PASSED" });
         }
     }
 
