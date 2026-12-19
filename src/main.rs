@@ -71,7 +71,7 @@ fn main() -> Result<()> {
                 analyst_confirmed,
             )?;
             println!("Story verified. Verified stories in report: {verified}");
-            println!("Five-story publication gate: {}", if gate { "PASSED" } else { "NOT PASSED" });
+            println!("Configured publication gate: {}", if gate { "PASSED" } else { "NOT PASSED" });
         }
     }
 
