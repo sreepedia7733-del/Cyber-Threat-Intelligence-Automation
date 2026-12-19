@@ -13,7 +13,9 @@ use crate::cli::{Cli, Commands};
 fn main() -> Result<()> {
     let cli = Cli::parse();
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .init();
 
     match cli.command {
@@ -24,21 +26,28 @@ fn main() -> Result<()> {
             println!("Language: {}", config.application.language);
             println!("Timezone: {}", config.application.timezone);
             println!("Publication target: {}", config.publication.time);
-            println!("Verified-story threshold: {} of up to {} stories",
-                config.publication.minimum_verified_stories,
-                config.publication.maximum_stories);
+            println!(
+                "Verified-story threshold: {} of up to {} stories",
+                config.publication.minimum_verified_stories, config.publication.maximum_stories
+            );
         }
         Commands::Status => {
             println!("Cyber Threat Intelligence Automation");
             println!("Phase 2 research engine available; stories require independent verification.");
         }
-        Commands::Research { sources, config: config_dir, date, output } => {
+        Commands::Research {
+            sources,
+            config: config_dir,
+            date,
+            output,
+        } => {
             let config_path = config_dir.join("config/default.toml");
             let app_config = config::AppConfig::load(&config_path)
                 .with_context(|| format!("load application config from {}", config_path.display()))?;
             let reporting_date = match date {
-                Some(value) => NaiveDate::parse_from_str(&value, "%Y-%m-%d")
-                    .with_context(|| format!("date must be YYYY-MM-DD, got {value}"))?,
+                Some(value) => NaiveDate::parse_from_str(&value, "%Y-%m-%d").with_context(|| {
+                    format!("date must be YYYY-MM-DD, got {value}")
+                })?,
                 None => Utc::now()
                     .with_timezone(&Asia::Kolkata)
                     .date_naive()
@@ -76,7 +85,10 @@ fn main() -> Result<()> {
                 analyst_confirmed,
             )?;
             println!("Story verified. Verified stories in report: {verified}");
-            println!("Configured publication gate: {}", if gate { "PASSED" } else { "NOT PASSED" });
+            println!(
+                "Configured publication gate: {}",
+                if gate { "PASSED" } else { "NOT PASSED" }
+            );
         }
     }
 
