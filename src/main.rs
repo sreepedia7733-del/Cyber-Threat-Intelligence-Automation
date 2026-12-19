@@ -76,16 +76,16 @@ fn main() -> Result<()> {
             mitre_attack,
             analyst_confirmed,
         } => {
-            let (verified, gate) = research::verify_story(
-                &report,
-                &story_id,
-                &primary_evidence_url,
-                &corroborating_evidence_url,
-                &analyst_notes,
-                &soc_analysis,
-                &mitre_attack,
+            let (verified, gate) = research::verify_story(research::VerificationInput {
+                report_path: &report,
+                story_id: &story_id,
+                primary_url: &primary_evidence_url,
+                corroborating_url: &corroborating_evidence_url,
+                analyst_notes: &analyst_notes,
+                soc_analysis: &soc_analysis,
+                mitre_attack: &mitre_attack,
                 analyst_confirmed,
-            )?;
+            })?;
             println!("Story verified. Verified stories in report: {verified}");
             println!(
                 "Configured publication gate: {}",
