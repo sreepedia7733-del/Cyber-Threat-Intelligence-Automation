@@ -43,7 +43,23 @@ The collection window is the complete reporting date from 00:00:00 IST inclusive
 - The publication gate counts only records whose verification status is explicitly `verified`. The research-only collector cannot pass that gate by itself.
 - Feed failures are logged and do not discard results from successful sources.
 
-**Current limitation:** Phase 2 implements feed collection and candidate structuring. It does not yet perform automated claim-level verification, SOC assessment, ATT&CK mapping, durable workflow-state storage, or publishing. Those require subsequent implementation and review.
+To verify a candidate after human review, run:
+
+```bash
+cargo run -- verify-story \
+  --report output/research/research-2026-12-19.json \
+  --story-id YOUR_STORY_ID \
+  --primary-evidence-url https://vendor.example/advisory \
+  --corroborating-evidence-url https://independent.example/report \
+  --analyst-notes "Claims checked against primary and independent evidence." \
+  --soc-analysis "Describe affected assets, attack path, impact, detections and response." \
+  --mitre-attack T1190,T1059.001 \
+  --analyst-confirmed
+```
+
+Verification requires two HTTPS evidence URLs on different hosts, analyst notes, SOC analysis and explicit analyst confirmation. ATT&CK IDs are optional; include only techniques supported by evidence. This is analyst-attested verification, not automated fact-checking: the analyst must confirm that evidence actually substantiates the claims. The command records evidence, SOC analysis and technique IDs, then recalculates the configured five-story gate.
+
+**Current limitation:** RSS collection and human-led verification are implemented. Automated claim validation, automated SOC enrichment, persistent multi-stage workflow state, and publishing are not yet implemented. These belong to later phases.
 
 ## Requirements
 
