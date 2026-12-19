@@ -72,6 +72,7 @@ pub struct ResearchReport {
     pub sources_attempted: usize,
     pub sources_succeeded: usize,
     pub minimum_verified_stories: usize,
+    pub maximum_stories: usize,
     pub stories_discovered: usize,
     pub verified_stories: usize,
     pub publication_gate_passed: bool,
@@ -83,6 +84,7 @@ pub fn collect(
     reporting_date: NaiveDate,
     output_dir: &Path,
     minimum_verified_stories: usize,
+    maximum_stories: usize,
 ) -> Result<PathBuf> {
     let raw = fs::read_to_string(registry_path)
         .with_context(|| format!("failed to read source registry {}", registry_path.display()))?;
@@ -139,6 +141,7 @@ pub fn collect(
             .cmp(&a.original_publication_at)
             .then_with(|| a.title.cmp(&b.title))
     });
+    stories.truncate(maximum_stories);
 
     // Discovery only creates candidates. No RSS item is automatically marked verified.
     let verified = stories
@@ -152,6 +155,7 @@ pub fn collect(
         sources_attempted: enabled.len(),
         sources_succeeded: succeeded,
         minimum_verified_stories,
+        maximum_stories,
         stories_discovered: stories.len(),
         verified_stories: verified,
         publication_gate_passed: verified >= minimum_verified_stories,
