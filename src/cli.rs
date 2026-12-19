@@ -30,4 +30,25 @@ pub enum Commands {
         #[arg(long, default_value = "output/research")]
         output: PathBuf,
     },
+    /// Mark a candidate verified after an analyst reviews independent evidence.
+    VerifyStory {
+        #[arg(long)]
+        report: PathBuf,
+        #[arg(long)]
+        story_id: String,
+        #[arg(long)]
+        primary_evidence_url: String,
+        #[arg(long)]
+        corroborating_evidence_url: String,
+        #[arg(long)]
+        analyst_notes: String,
+        #[arg(long)]
+        soc_analysis: String,
+        /// Comma-separated ATT&CK technique IDs, e.g. T1566,T1059.001.
+        #[arg(long, value_delimiter = ',')]
+        mitre_attack: Vec<String>,
+        /// Explicit analyst attestation that the evidence and claims were reviewed.
+        #[arg(long)]
+        analyst_confirmed: bool,
+    },
 }
