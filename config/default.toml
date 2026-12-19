@@ -6,4 +6,4 @@ language = "en"
 [publication]
 time = "06:00"
 minimum_verified_stories = 1
-maximum_stories = 7
+maximum_stories = 10
