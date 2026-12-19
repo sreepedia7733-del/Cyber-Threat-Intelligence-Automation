@@ -33,7 +33,9 @@ fn main() -> Result<()> {
         }
         Commands::Status => {
             println!("Cyber Threat Intelligence Automation");
-            println!("Phase 2 research engine available; stories require independent verification.");
+            println!(
+                "Phase 2 research engine available; stories require independent verification."
+            );
         }
         Commands::Research {
             sources,
@@ -42,12 +44,12 @@ fn main() -> Result<()> {
             output,
         } => {
             let config_path = config_dir.join("config/default.toml");
-            let app_config = config::AppConfig::load(&config_path)
-                .with_context(|| format!("load application config from {}", config_path.display()))?;
+            let app_config = config::AppConfig::load(&config_path).with_context(|| {
+                format!("load application config from {}", config_path.display())
+            })?;
             let reporting_date = match date {
-                Some(value) => NaiveDate::parse_from_str(&value, "%Y-%m-%d").with_context(|| {
-                    format!("date must be YYYY-MM-DD, got {value}")
-                })?,
+                Some(value) => NaiveDate::parse_from_str(&value, "%Y-%m-%d")
+                    .with_context(|| format!("date must be YYYY-MM-DD, got {value}"))?,
                 None => Utc::now()
                     .with_timezone(&Asia::Kolkata)
                     .date_naive()
