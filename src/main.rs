@@ -4,7 +4,7 @@ mod research;
 
 use anyhow::{Context, Result};
 use chrono::{NaiveDate, Utc};
-use chrono_tz::Asia::Kolkata;
+use chrono_tz::Kolkata;
 use clap::Parser;
 use tracing_subscriber::EnvFilter;
 
