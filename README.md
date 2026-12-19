@@ -29,7 +29,7 @@ Run the collector:
 cargo run -- research --date 2026-12-19
 ```
 
-Omit `--date` to use the current Asia/Kolkata calendar date. The source registry is `config/sources.toml`; application settings are in `config/default.toml`. Output is written to `output/research/research-YYYY-MM-DD.json`.
+Omit `--date` to automatically use the previous Asia/Kolkata calendar date. The source registry is `config/sources.toml`; application settings are in `config/default.toml`. Output is written to `output/research/research-YYYY-MM-DD.json`.
 
 The collection window is the complete reporting date from 00:00:00 IST inclusive to the following midnight exclusive. Each record keeps publication and feed-update timestamps separately. The actual incident date is left unset unless later established by research; it must not be inferred from the article date.
 
