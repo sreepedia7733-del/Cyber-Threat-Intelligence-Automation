@@ -190,7 +190,8 @@ fn fetch_source(
     let mut stories = Vec::new();
 
     for entry in feed.entries {
-        let published = entry.published.or(entry.updated);
+        let updated = entry.updated.clone();
+        let published = entry.published.or(updated.clone());
         let Some(published) = published else {
             continue;
         };
@@ -219,7 +220,7 @@ fn fetch_source(
             canonical_url: link,
             discovered_from: source.name.clone(),
             original_publication_at: Some(published),
-            latest_update_at: entry.updated.map(|value| value.with_timezone(&Utc)),
+            latest_update_at: updated.map(|value| value.with_timezone(&Utc)),
             incident_at: None,
             reporting_date_ist: published.with_timezone(&Asia_Kolkata).date_naive().to_string(),
             evidence: vec![evidence],
@@ -245,6 +246,7 @@ fn stable_id(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::{Datelike, Timelike};
 
     #[test]
     fn reporting_window_is_full_ist_calendar_day() {
