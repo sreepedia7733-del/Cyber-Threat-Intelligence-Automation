@@ -1,0 +1,17 @@
+name: Daily Production (disabled scaffold)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain current phase
+        run: |
+          echo "Daily production is not enabled in Phase 1."
+          echo "The intended publication target is 06:00 Asia/Kolkata (00:30 UTC)."
+          echo "A scheduled trigger will be added only after the full pipeline is tested."
