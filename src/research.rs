@@ -197,13 +197,23 @@ pub fn verify_story(
         analyst_confirmed,
         "verification requires the explicit --analyst-confirmed flag"
     );
-    anyhow::ensure!(!analyst_notes.trim().is_empty(), "analyst notes are required");
+    anyhow::ensure!(
+        !analyst_notes.trim().is_empty(),
+        "analyst notes are required"
+    );
     anyhow::ensure!(!soc_analysis.trim().is_empty(), "SOC analysis is required");
 
     let primary = Url::parse(primary_url).context("invalid primary evidence URL")?;
-    let corroborating = Url::parse(corroborating_url).context("invalid corroborating evidence URL")?;
-    anyhow::ensure!(primary.scheme() == "https", "primary evidence must use HTTPS");
-    anyhow::ensure!(corroborating.scheme() == "https", "corroborating evidence must use HTTPS");
+    let corroborating =
+        Url::parse(corroborating_url).context("invalid corroborating evidence URL")?;
+    anyhow::ensure!(
+        primary.scheme() == "https",
+        "primary evidence must use HTTPS"
+    );
+    anyhow::ensure!(
+        corroborating.scheme() == "https",
+        "corroborating evidence must use HTTPS"
+    );
     anyhow::ensure!(
         primary.host_str() != corroborating.host_str(),
         "primary and corroborating evidence must come from different hosts"
@@ -234,8 +244,7 @@ pub fn verify_story(
         .with_context(|| format!("story ID not found: {story_id}"))?;
 
     story.evidence.retain(|item| {
-        item.source_type != "primary_evidence"
-            && item.source_type != "independent_corroboration"
+        item.source_type != "primary_evidence" && item.source_type != "independent_corroboration"
     });
     story.evidence.extend([
         EvidenceSource {
@@ -264,8 +273,7 @@ pub fn verify_story(
         .iter()
         .filter(|item| item.verification_status == VerificationStatus::Verified)
         .count();
-    report.publication_gate_passed =
-        report.verified_stories >= report.minimum_verified_stories;
+    report.publication_gate_passed = report.verified_stories >= report.minimum_verified_stories;
     let verified = report.verified_stories;
     let gate = report.publication_gate_passed;
     fs::write(report_path, serde_json::to_string_pretty(&report)?)
@@ -360,9 +368,7 @@ mod tests {
             .unwrap()
             .with_timezone(&Utc);
         let end = Asia_Kolkata
-            .from_local_datetime(
-                &date.succ_opt().unwrap().and_hms_opt(0, 0, 0).unwrap(),
-            )
+            .from_local_datetime(&date.succ_opt().unwrap().and_hms_opt(0, 0, 0).unwrap())
             .single()
             .unwrap()
             .with_timezone(&Utc);
@@ -377,6 +383,9 @@ mod tests {
             stable_id("https://example.com/a"),
             stable_id("https://example.com/a")
         );
-        assert_ne!(stable_id("https://example.com/a"), stable_id("https://example.com/b"));
+        assert_ne!(
+            stable_id("https://example.com/a"),
+            stable_id("https://example.com/b")
+        );
     }
 }
