@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
-#[command(name = "cyber-intel", version, about = "Cybersecurity intelligence automation")]
+#[command(name = "cyber-intel", version, about = "Cyber Threat Intelligence Automation")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,
@@ -11,11 +11,23 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Commands {
-    /// Validate an application TOML configuration file.
+    /// Validate the application configuration.
     ValidateConfig {
-        #[arg(short, long, default_value = "config/default.toml")]
+        #[arg(long, default_value = "config/default.toml")]
         path: PathBuf,
     },
-    /// Show the current application status.
+    /// Show the current pipeline status.
     Status,
+    /// Collect candidate cybersecurity stories from enabled RSS feeds.
+    Research {
+        #[arg(long, default_value = "config/sources.toml")]
+        sources: PathBuf,
+        #[arg(long, default_value = ".")]
+        config: PathBuf,
+        /// Reporting date in YYYY-MM-DD format (Asia/Kolkata).
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long, default_value = "output/research")]
+        output: PathBuf,
+    },
 }
