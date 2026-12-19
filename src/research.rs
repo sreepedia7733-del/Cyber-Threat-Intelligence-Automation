@@ -71,6 +71,7 @@ pub struct ResearchReport {
     pub window_end_utc: DateTime<Utc>,
     pub sources_attempted: usize,
     pub sources_succeeded: usize,
+    pub minimum_verified_stories: usize,
     pub stories_discovered: usize,
     pub verified_stories: usize,
     pub publication_gate_passed: bool,
@@ -150,6 +151,7 @@ pub fn collect(
         window_end_utc: end_utc,
         sources_attempted: enabled.len(),
         sources_succeeded: succeeded,
+        minimum_verified_stories,
         stories_discovered: stories.len(),
         verified_stories: verified,
         publication_gate_passed: verified >= minimum_verified_stories,
@@ -250,7 +252,8 @@ pub fn verify_story(
         .iter()
         .filter(|item| item.verification_status == VerificationStatus::Verified)
         .count();
-    report.publication_gate_passed = report.verified_stories >= 5;
+    report.publication_gate_passed =
+        report.verified_stories >= report.minimum_verified_stories;
     let verified = report.verified_stories;
     let gate = report.publication_gate_passed;
     fs::write(report_path, serde_json::to_string_pretty(&report)?)
