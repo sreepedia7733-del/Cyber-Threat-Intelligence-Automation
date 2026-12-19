@@ -88,8 +88,7 @@ pub fn collect(
 ) -> Result<PathBuf> {
     let raw = fs::read_to_string(registry_path)
         .with_context(|| format!("failed to read source registry {}", registry_path.display()))?;
-    let registry: SourceRegistry =
-        toml::from_str(&raw).context("invalid source registry TOML")?;
+    let registry: SourceRegistry = toml::from_str(&raw).context("invalid source registry TOML")?;
 
     let start_local = reporting_date
         .and_hms_opt(0, 0, 0)
@@ -132,7 +131,11 @@ pub fn collect(
                     }
                 }
             }
-            Err(error) => warn!(source = %source.name, error = %error, "RSS source failed; continuing"),
+            Err(error) => warn!(
+                source = %source.name,
+                error = %error,
+                "RSS source failed; continuing"
+            ),
         }
     }
 
@@ -180,7 +183,6 @@ pub fn collect(
     Ok(output_path)
 }
 
-
 pub fn verify_story(
     report_path: &Path,
     story_id: &str,
@@ -191,7 +193,10 @@ pub fn verify_story(
     mitre_attack: &[String],
     analyst_confirmed: bool,
 ) -> Result<(usize, bool)> {
-    anyhow::ensure!(analyst_confirmed, "verification requires the explicit --analyst-confirmed flag");
+    anyhow::ensure!(
+        analyst_confirmed,
+        "verification requires the explicit --analyst-confirmed flag"
+    );
     anyhow::ensure!(!analyst_notes.trim().is_empty(), "analyst notes are required");
     anyhow::ensure!(!soc_analysis.trim().is_empty(), "SOC analysis is required");
 
@@ -240,7 +245,10 @@ pub fn verify_story(
             trust_tier: "primary".to_string(),
         },
         EvidenceSource {
-            publisher: corroborating.host_str().unwrap_or("corroborating source").to_string(),
+            publisher: corroborating
+                .host_str()
+                .unwrap_or("corroborating source")
+                .to_string(),
             url: corroborating.to_string(),
             source_type: "independent_corroboration".to_string(),
             trust_tier: "secondary".to_string(),
@@ -314,7 +322,10 @@ fn fetch_source(
             original_publication_at: Some(published),
             latest_update_at: updated.map(|value| value.with_timezone(&Utc)),
             incident_at: None,
-            reporting_date_ist: published.with_timezone(&Asia_Kolkata).date_naive().to_string(),
+            reporting_date_ist: published
+                .with_timezone(&Asia_Kolkata)
+                .date_naive()
+                .to_string(),
             evidence: vec![evidence],
             verification_status: VerificationStatus::PendingReview,
             verification_notes: vec![
@@ -362,7 +373,10 @@ mod tests {
 
     #[test]
     fn story_id_is_stable() {
-        assert_eq!(stable_id("https://example.com/a"), stable_id("https://example.com/a"));
+        assert_eq!(
+            stable_id("https://example.com/a"),
+            stable_id("https://example.com/a")
+        );
         assert_ne!(stable_id("https://example.com/a"), stable_id("https://example.com/b"));
     }
 }
