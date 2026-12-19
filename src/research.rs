@@ -228,7 +228,7 @@ pub fn verify_story(
         item.source_type != "primary_evidence"
             && item.source_type != "independent_corroboration"
     });
-    story.evidence.extend(vec![
+    story.evidence.extend([
         EvidenceSource {
             publisher: primary.host_str().unwrap_or("primary source").to_string(),
             url: primary.to_string(),
