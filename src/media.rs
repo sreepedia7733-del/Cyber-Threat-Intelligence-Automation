@@ -95,7 +95,11 @@ pub fn animate_whiteboard_scenes(
     }
 
     let narration_duration = if let Some(audio) = narration {
-        anyhow::ensure!(audio.is_file(), "narration audio file does not exist: {}", audio.display());
+        anyhow::ensure!(
+            audio.is_file(),
+            "narration audio file does not exist: {}",
+            audio.display()
+        );
         Some(probe_duration(audio)?)
     } else {
         None
@@ -105,16 +109,8 @@ pub fn animate_whiteboard_scenes(
         .unwrap_or(manifest.frames_per_scene_seconds as f64);
     let scene_frames = (scene_seconds * 30.0).round().max(1.0) as u32;
 
-    let narration_duration = if let Some(audio) = narration {
-        anyhow::ensure!(audio.is_file(), "narration audio file does not exist: {}", audio.display());
-        Some(probe_duration(audio)?)
-    } else { None };
-    let scene_seconds = narration_duration.map(|duration| duration / manifest.scenes.len() as f64).unwrap_or(manifest.frames_per_scene_seconds as f64);
-    let scene_frames = (scene_seconds * 30.0).round().max(1.0) as u32;
-
     let concat_path = output.with_extension("concat.txt");
     let mut concat = String::new();
-
     for scene in &manifest.scenes {
         let frame = Path::new(&scene.frame);
         anyhow::ensure!(
@@ -126,15 +122,10 @@ pub fn animate_whiteboard_scenes(
             "file '{}'
 duration {:.3}
 ",
-            frame
-                .display()
-                .to_string()
-                .replace('\\', "/")
-                .replace('\'', "'\\''"),
+            frame.display().to_string().replace('\\', "/").replace('\'', "'\\''"),
             scene_seconds
         ));
     }
-
     let last = manifest.scenes.last().context("manifest has no scenes")?;
     concat.push_str(&format!(
         "file '{}'
@@ -151,39 +142,16 @@ duration {:.3}
     let zoom_filter = format!(
         "zoompan=z='min(zoom+0.00025,1.035)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={scene_frames}:s=1280x720:fps=30,fade=t=in:st=0:d=0.35,format=yuv420p"
     );
-    let silent_output = if narration.is_some() { output.with_extension("silent.mp4") } else { output.to_path_buf() };
-    let zoom_filter = format!("zoompan=z='min(zoom+0.00025,1.035)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={scene_frames}:s=1280x720:fps=30,fade=t=in:st=0:d=0.35,format=yuv420p");
-    let result = Command::new("ffmpeg")
-        .args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-        ])
+    let render = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i"])
         .arg(&concat_path)
-        .args([
-            "-vf",
-            &zoom_filter,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "medium",
-            "-movflags",
-            "+faststart",
-        ])
+        .args(["-vf", &zoom_filter, "-c:v", "libx264", "-preset", "medium", "-movflags", "+faststart"])
         .arg(&silent_output)
         .output()
         .context("execute FFmpeg; install FFmpeg and ensure it is on PATH")?;
-
-    if !result.status.success() {
-        bail!("FFmpeg failed: {}", String::from_utf8_lossy(&result.stderr));
+    if !render.status.success() {
+        bail!("FFmpeg failed: {}", String::from_utf8_lossy(&render.stderr));
     }
-
     anyhow::ensure!(
         silent_output.is_file() && fs::metadata(&silent_output)?.len() > 1024,
         "FFmpeg did not create a valid non-empty MP4"
@@ -195,7 +163,10 @@ duration {:.3}
             .arg(&silent_output)
             .arg("-i")
             .arg(audio)
-            .args(["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"])
+            .args([
+                "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
+                "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+            ])
             .arg(output)
             .output()
             .context("mux narration audio into the whiteboard video")?;
@@ -205,48 +176,37 @@ duration {:.3}
         fs::remove_file(&silent_output).context("remove temporary silent video")?;
     }
 
-    if let Some(audio) = narration {
-        let mux = Command::new("ffmpeg")
-            .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
-            .arg(&silent_output).arg("-i").arg(audio)
-            .args(["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"])
-            .arg(output).output().context("mux narration audio into whiteboard video")?;
-        if !mux.status.success() { bail!("FFmpeg audio mux failed: {}", String::from_utf8_lossy(&mux.stderr)); }
-        fs::remove_file(&silent_output).context("remove temporary silent video")?;
-    }
-
     let probe = Command::new("ffprobe")
         .args([
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=codec_type,codec_name,width,height",
-            "-of",
-            "csv=p=0",
+            "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height",
+            "-of", "csv=p=0",
         ])
         .arg(output)
         .output()
         .context("execute ffprobe to validate the rendered video")?;
-    anyhow::ensure!(
-        probe.status.success(),
-        "ffprobe could not inspect the rendered MP4"
-    );
+    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect the rendered MP4");
     let stream_info = String::from_utf8_lossy(&probe.stdout);
     anyhow::ensure!(
-        stream_info.contains("video") && stream_info.contains("video") && stream_info.contains("h264") && stream_info.contains("1280") && stream_info.contains("720"),
+        stream_info.contains("video")
+            && stream_info.contains("h264")
+            && stream_info.contains("1280")
+            && stream_info.contains("720"),
         "rendered MP4 must contain a 1280x720 H.264 video stream; ffprobe reported: {stream_info}"
     );
     if narration.is_some() {
-        anyhow::ensure!(stream_info.contains("audio") && stream_info.contains("aac"), "narrated video must contain an AAC audio stream; ffprobe reported: {stream_info}");
+        anyhow::ensure!(
+            stream_info.contains("audio") && stream_info.contains("aac"),
+            "narrated video must contain an AAC audio stream; ffprobe reported: {stream_info}"
+        );
     }
     let duration = probe_duration(output)?;
     let expected_minimum = narration_duration.unwrap_or(
-        manifest.scenes.len() as f64 * manifest.frames_per_scene_seconds as f64
+        manifest.scenes.len() as f64 * manifest.frames_per_scene_seconds as f64,
     ) * 0.90;
-    anyhow::ensure!(duration >= expected_minimum, "video duration {duration:.2}s is shorter than expected {expected_minimum:.2}s");
-
+    anyhow::ensure!(
+        duration >= expected_minimum,
+        "video duration {duration:.2}s is shorter than expected {expected_minimum:.2}s"
+    );
     Ok(output.to_path_buf())
 }
 
