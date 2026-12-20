@@ -104,7 +104,7 @@ cargo run -- run-stage --date 2026-12-19 --stage quality-check
 cargo run -- run-stage --date 2026-12-19 --stage export
 ```
 
-**Implementation boundary:** this first staged engine establishes persistent stage status, prerequisite enforcement, artifact checkpoints and restart visibility. It does not yet generate illustrations, animate scenes, mix audio or render an MP4. Those media operations must be implemented and validated as actual FFmpeg/asset-generation adapters before production can be called complete. The stage artifacts are orchestration records, not finished media.
+**Implementation boundary:** the `visual-assets` stage now calls the real whiteboard SVG/PPM generator and requires the approved script as its input. The `animate-scenes` stage now calls FFmpeg and requires the generated `scene-manifest.json` as its input; the resulting MP4 is inspected with `ffprobe` before the stage can complete. Earlier orchestration stages and later narration, subtitle, transition, assembly, end-card and export stages still need production-grade implementations. A successful scene-only MP4 is not yet the complete narrated episode.
 
 ## Narration reference audio
 
@@ -127,7 +127,7 @@ Animate the generated frames into an H.264 MP4:
 cargo run -- animate-scenes --manifest output/production/assets/scene-manifest.json --output output/production/scenes.mp4
 ```
 
-The animation command checks that FFmpeg is available, validates the manifest and all frame files, and fails rather than marking success if FFmpeg fails or no MP4 is produced. These commands are real media operations, separate from the still-placeholder generic stage records; integration into the resumable 12-stage state machine and richer per-story illustrations remain in progress.
+The animation command checks that FFmpeg is available, validates the manifest and all frame files, and fails rather than marking success if FFmpeg fails or no MP4 is produced. These commands are also wired into the resumable stage engine. To run them through that engine, first complete the preceding `structure` and `storyboard` stages, then run `visual-assets --input approved-script.txt`. After `validate-visuals` is completed, run `animate-scenes --input output/production/YYYY-MM-DD/visual-assets/assets/scene-manifest.json`. The engine records the generated manifest and MP4 paths in stage artifacts. The current renderer now draws the scene headline into the actual video frame, uses several diagram layouts, and checks the final H.264 stream with `ffprobe`. It remains a first-pass whiteboard renderer rather than the final animated, narrated episode.
 
 ### CTIA narration voice reference
 
