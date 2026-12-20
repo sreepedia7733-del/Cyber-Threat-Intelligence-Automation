@@ -11,10 +11,13 @@ pub fn generate_narration(input: &Path, output: &Path, voice: &str, speed: u16, 
     anyhow::ensure!((0..=99).contains(&pitch), "pitch must be between 0 and 99");
     if let Some(parent) = output.parent() { fs::create_dir_all(parent)?; }
 
+    // Use the supported SSML subset to preserve paragraph pauses and avoid a
+    // flat, uninterrupted read. This improves pacing, not voice identity.
+    let spoken = to_ssml(text.trim());
     let result = Command::new("espeak-ng")
-        .args(["-v", voice, "-s", &speed.to_string(), "-p", &pitch.to_string(), "-w"])
+        .args(["-m", "-v", voice, "-s", &speed.to_string(), "-p", &pitch.to_string(), "-g", "2", "-w"])
         .arg(output)
-        .arg(text.trim())
+        .arg(spoken)
         .output()
         .context("execute espeak-ng; install eSpeak NG and ensure it is on PATH")?;
     if !result.status.success() {
@@ -35,7 +38,22 @@ pub fn generate_narration(input: &Path, output: &Path, voice: &str, speed: u16, 
     Ok(output.to_path_buf())
 }
 
-#[cfg(test)]
+
+fn to_ssml(text: &str) -> String {
+    let paragraphs: Vec<String> = text
+        .split("\\n\\n")
+        .map(str::trim)
+        .filter(|paragraph| !paragraph.is_empty())
+        .map(|paragraph| {
+            paragraph
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+        })
+        .collect();
+    format!("<speak>{}</speak>", paragraphs.join("<break time=\\"350ms\\"/>"))
+}
+\n#[cfg(test)]
 mod tests {
     use super::*;
     use tempfile::tempdir;
