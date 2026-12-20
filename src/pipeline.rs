@@ -172,6 +172,37 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
         return Ok(());
     }
 
+    if stage == "assemble" {
+        let date_dir = output
+            .parent()
+            .and_then(Path::parent)
+            .context("could not locate production date directory")?;
+        let sync_path = date_dir.join("sync-narration").join("sync-narration.json");
+        let subtitle_path = date_dir.join("subtitles").join("subtitles.json");
+        let sync: serde_json::Value = serde_json::from_slice(
+            &fs::read(&sync_path)
+                .with_context(|| format!("read synchronized narration artifact {}", sync_path.display()))?,
+        )?;
+        let subtitles: serde_json::Value = serde_json::from_slice(
+            &fs::read(&subtitle_path)
+                .with_context(|| format!("read subtitle artifact {}", subtitle_path.display()))?,
+        )?;
+        let video = sync["video"].as_str().context("sync-narration artifact has no video path")?;
+        let srt = subtitles["subtitle_file"].as_str().context("subtitle artifact has no SRT path")?;
+        let assembled = output.with_extension("mp4");
+        let rendered = media::assemble_captioned_video(Path::new(video), Path::new(srt), &assembled)?;
+        let record = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "video": rendered,
+            "subtitles": srt,
+            "status": "completed",
+            "note": "Narrated H.264 video assembled with burned-in English subtitles and validated with ffprobe."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
     if stage == "subtitles" {
         let script = input.context("subtitles requires --input <approved-narration.txt>")?;
         let date_dir = output
