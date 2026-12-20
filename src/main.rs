@@ -1,6 +1,7 @@
 mod cli;
 mod config;
-mod research;\nmod pipeline;
+mod pipeline;
+mod research;
 
 use anyhow::{Context, Result};
 use chrono::{NaiveDate, Utc};
@@ -28,14 +29,13 @@ fn main() -> Result<()> {
             println!("Publication target: {}", config.publication.time);
             println!(
                 "Verified-story threshold: {} of up to {} stories",
-                config.publication.minimum_verified_stories, config.publication.maximum_stories
+                config.publication.minimum_verified_stories,
+                config.publication.maximum_stories
             );
         }
         Commands::Status => {
             println!("Cyber Threat Intelligence Automation");
-            println!(
-                "Phase 2 research engine available; stories require independent verification."
-            );
+            println!("Research engine available; stories require independent verification.");
         }
         Commands::Research {
             sources,
@@ -66,7 +66,19 @@ fn main() -> Result<()> {
             println!("Research report written to {}", output_path.display());
             println!("Discovered stories remain pending review until an analyst verifies them.");
         }
-        Commands::PipelineStatus { date, root } => {\n            pipeline::status(&root, &date)?;\n        }\n        Commands::RunStage { date, stage, root, input } => {\n            let artifact = pipeline::run_stage(&root, &date, &stage, input.as_deref())?;\n            println!("Stage completed: {}", artifact.display());\n        }\n        Commands::VerifyStory {
+        Commands::PipelineStatus { date, root } => {
+            pipeline::status(&root, &date)?;
+        }
+        Commands::RunStage {
+            date,
+            stage,
+            root,
+            input,
+        } => {
+            let artifact = pipeline::run_stage(&root, &date, &stage, input.as_deref())?;
+            println!("Stage completed: {}", artifact.display());
+        }
+        Commands::VerifyStory {
             report,
             story_id,
             primary_evidence_url,
