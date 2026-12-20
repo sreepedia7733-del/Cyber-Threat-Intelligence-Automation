@@ -1,13 +1,25 @@
-use std::{fs, path::{Path, PathBuf}};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 const STAGES: [&str; 12] = [
-    "structure", "storyboard", "visual-assets", "validate-visuals",
-    "animate-scenes", "sync-narration", "subtitles", "transitions",
-    "assemble", "end-card", "quality-check", "export",
+    "structure",
+    "storyboard",
+    "visual-assets",
+    "validate-visuals",
+    "animate-scenes",
+    "sync-narration",
+    "subtitles",
+    "transitions",
+    "assemble",
+    "end-card",
+    "quality-check",
+    "export",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,13 +41,16 @@ impl PipelineState {
     fn new(date: &str) -> Self {
         Self {
             reporting_date: date.to_string(),
-            stages: STAGES.iter().map(|name| StageRecord {
-                name: (*name).to_string(),
-                status: "pending".to_string(),
-                artifact: None,
-                updated_at: Utc::now(),
-                message: "Waiting for prerequisites".to_string(),
-            }).collect(),
+            stages: STAGES
+                .iter()
+                .map(|name| StageRecord {
+                    name: (*name).to_string(),
+                    status: "pending".to_string(),
+                    artifact: None,
+                    updated_at: Utc::now(),
+                    message: "Waiting for prerequisites".to_string(),
+                })
+                .collect(),
         }
     }
 }
@@ -50,14 +65,25 @@ pub fn status(root: &Path, date: &str) -> Result<()> {
 }
 
 pub fn run_stage(root: &Path, date: &str, stage: &str, input: Option<&Path>) -> Result<PathBuf> {
-    let index = STAGES.iter().position(|name| *name == stage)
-        .with_context(|| format!("unknown stage '{stage}'. Valid stages: {}", STAGES.join(", ")))?;
+    let index = STAGES
+        .iter()
+        .position(|name| *name == stage)
+        .with_context(|| {
+            format!(
+                "unknown stage '{stage}'. Valid stages: {}",
+                STAGES.join(", ")
+            )
+        })?;
     let mut state = load_state(root, date)?;
     if index > 0 {
         let previous = &state.stages[index - 1];
-        anyhow::ensure!(previous.status == "completed",
+        anyhow::ensure!(
+            previous.status == "completed",
             "stage '{}' cannot run: prerequisite '{}' is {}",
-            stage, previous.name, previous.status);
+            stage,
+            previous.name,
+            previous.status
+        );
     }
     let stage_dir = root.join(date).join(stage);
     fs::create_dir_all(&stage_dir)?;
@@ -89,9 +115,13 @@ pub fn run_stage(root: &Path, date: &str, stage: &str, input: Option<&Path>) -> 
 
 fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Result<()> {
     let input_text = if let Some(path) = input {
-        Some(fs::read_to_string(path)
-            .with_context(|| format!("read stage input {}", path.display()))?)
-    } else { None };
+        Some(
+            fs::read_to_string(path)
+                .with_context(|| format!("read stage input {}", path.display()))?,
+        )
+    } else {
+        None
+    };
     let data = serde_json::json!({
         "stage": stage,
         "created_at": Utc::now(),
@@ -112,7 +142,9 @@ fn stage_note(stage: &str) -> &'static str {
         "structure" => "Create ordered intro, story, SOC analysis, takeaway and end-card sections.",
         "storyboard" => "Define scene order, narration references and visual descriptions.",
         "visual-assets" => "Record generated or supplied illustration, diagram and icon assets.",
-        "validate-visuals" => "Review visual relevance, spelling, consistency and factual alignment.",
+        "validate-visuals" => {
+            "Review visual relevance, spelling, consistency and factual alignment."
+        }
         "animate-scenes" => "Record rendered scene clips and their source asset references.",
         "sync-narration" => "Align scene durations with the approved narration audio.",
         "subtitles" => "Record synchronized English subtitle files and technical term checks.",
@@ -137,7 +169,9 @@ fn load_state(root: &Path, date: &str) -> Result<PipelineState> {
 
 fn save_state(root: &Path, date: &str, state: &PipelineState) -> Result<()> {
     let path = state_path(root, date);
-    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let temp = path.with_extension("json.tmp");
     fs::write(&temp, serde_json::to_vec_pretty(state)?)?;
     fs::rename(temp, path)?;
