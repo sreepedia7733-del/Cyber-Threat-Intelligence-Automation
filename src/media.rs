@@ -94,28 +94,6 @@ pub fn validate_whiteboard_assets(manifest_path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Attach an approved narration WAV to a rendered scene video and validate both streams.
-pub fn mux_narration(video: &Path, audio: &Path, output: &Path) -> Result<PathBuf> {
-    anyhow::ensure!(video.is_file(), "scene video does not exist: {}", video.display());
-    anyhow::ensure!(audio.is_file(), "narration audio does not exist: {}", audio.display());
-    ensure_ffmpeg()?;
-    if let Some(parent) = output.parent() { fs::create_dir_all(parent)?; }
-    let result = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
-        .arg(video).arg("-i").arg(audio)
-        .args(["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"])
-        .arg(output).output().context("mux narration into scene video")?;
-    if !result.status.success() { bail!("FFmpeg narration mux failed: {}", String::from_utf8_lossy(&result.stderr)); }
-    let probe = Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0"])
-        .arg(output).output().context("validate narrated MP4 streams")?;
-    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect narrated MP4");
-    let streams = String::from_utf8_lossy(&probe.stdout);
-    anyhow::ensure!(streams.contains("video") && streams.contains("h264") && streams.contains("audio") && streams.contains("aac"), "narrated MP4 must contain H.264 video and AAC audio; got {streams}");
-    anyhow::ensure!(output.is_file() && fs::metadata(output)?.len() > 1024, "narrated MP4 is empty");
-    Ok(output.to_path_buf())
-}
-
 /// Animate generated whiteboard frames into an H.264 MP4 using local FFmpeg.
 pub fn animate_whiteboard_scenes(
     manifest_path: &Path,
@@ -626,7 +604,7 @@ mod tests {
     }
 
     #[test]
-    fn narration_mux_produces_h264_video_with_aac_audio_when_ffmpeg_available() {
+    fn narration_render_produces_h264_video_with_aac_audio_when_ffmpeg_available() {
         if Command::new("ffmpeg").arg("-version").output().is_err()
             || Command::new("ffprobe").arg("-version").output().is_err()
         {
@@ -635,20 +613,26 @@ mod tests {
         let dir = tempdir().expect("temporary directory");
         let script = dir.path().join("script.txt");
         let assets = dir.path().join("assets");
-        let silent_video = dir.path().join("scenes.mp4");
         let audio = dir.path().join("narration.wav");
         let narrated = dir.path().join("narrated.mp4");
         fs::write(&script, "Incident detection").expect("script");
         let manifest = generate_whiteboard_assets(&script, &assets).expect("assets");
-        animate_whiteboard_scenes(&manifest, &silent_video, None).expect("scene video");
+        animate_whiteboard_scenes(&manifest, &narrated, Some(&audio)).expect("narrated render");
         let tone = Command::new("ffmpeg")
             .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "pcm_s16le"])
             .arg(&audio)
             .output()
             .expect("create sample WAV");
         assert!(tone.status.success());
-        mux_narration(&silent_video, &audio, &narrated).expect("mux narration");
-        assert!(narrated.is_file());
+        let probe = Command::new("ffprobe")
+            .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0"])
+            .arg(&narrated)
+            .output()
+            .expect("probe narrated video");
+        assert!(probe.status.success());
+        let streams = String::from_utf8_lossy(&probe.stdout);
+        assert!(streams.contains("h264"));
+        assert!(streams.contains("aac"));
     }
 
     #[test]
