@@ -6,11 +6,12 @@ use std::{
 use anyhow::{Context, Result};
 
 use crate::media;
+use crate::publication;
 use crate::subtitles;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-const STAGES: [&str; 12] = [
+const STAGES: [&str; 13] = [
     "structure",
     "storyboard",
     "visual-assets",
@@ -22,6 +23,7 @@ const STAGES: [&str; 12] = [
     "assemble",
     "end-card",
     "quality-check",
+    "publication-package",
     "export",
 ];
 
@@ -273,6 +275,23 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
         return Ok(());
     }
 
+    if stage == "publication-package" {
+        let report = input.context("publication-package requires --input <verified-research-report.json>")?;
+        let date_dir = output.parent().and_then(Path::parent).context("could not locate production date directory")?;
+        let quality_path = date_dir.join("quality-check").join("quality-check.json");
+        let quality: serde_json::Value = serde_json::from_slice(&fs::read(&quality_path).with_context(|| format!("read quality-check artifact {}", quality_path.display()))?)?;
+        anyhow::ensure!(quality["quality_report"]["status"] == "passed", "publication package requires a passed final-video quality check");
+        let video = quality["video"].as_str().context("quality-check artifact has no final video path")?;
+        let package_dir = output.parent().context("publication stage has no output directory")?;
+        let metadata = publication::generate_package(report, Path::new(video), package_dir)?;
+        let record = serde_json::json!({
+            "stage": stage, "created_at": Utc::now(), "metadata": metadata,
+            "thumbnail": package_dir.join("thumbnail.png"), "status": "completed",
+            "note": "Local thumbnail and YouTube metadata generated from analyst-verified stories. Manual review is required; no upload was performed."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
     if stage == "end-card" {
         let date_dir = output
             .parent()
@@ -358,7 +377,8 @@ fn stage_note(stage: &str) -> &'static str {
         "assemble" => "Assemble validated scene clips in storyboard order.",
         "end-card" => "Append the Like, Share and Subscribe end card.",
         "quality-check" => "Check playback, audio, subtitles, black frames and missing media.",
-        "export" => "Record final publication-ready MP4 and production metadata.",
+        "publication-package" => "Generate a local thumbnail and YouTube SEO draft from analyst-verified stories.",
+        "export" => "Record final publication-ready MP4 and reviewed publication metadata.",
         _ => "Unknown stage.",
     }
 }
