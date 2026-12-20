@@ -2,19 +2,24 @@ use std::{fs, path::{Path, PathBuf}, process::Command};
 
 use anyhow::{bail, Context, Result};
 
+/// Settings for local narration synthesis.
+pub struct NarrationOptions<'a> {
+    pub engine: &'a str,
+    pub voice: &'a str,
+    pub speed: u16,
+    pub pitch: u8,
+    pub neural_speed: f32,
+    pub model_id: &'a str,
+    pub tts_script: &'a Path,
+}
+
 /// Generate narration locally. The default neural backend uses a small
-/// Indian-English female ONNX voice; eSpeak NG remains available as fallback.
+/// Indian-English ONNX voice; eSpeak NG remains available as fallback.
 /// The supplied recording is a style reference only and is never used as audio.
 pub fn generate_narration(
     input: &Path,
     output: &Path,
-    engine: &str,
-    voice: &str,
-    speed: u16,
-    pitch: u8,
-    neural_speed: f32,
-    model_id: &str,
-    tts_script: &Path,
+    options: &NarrationOptions<'_>,
 ) -> Result<PathBuf> {
     let text = fs::read_to_string(input)
         .with_context(|| format!("read narration script {}", input.display()))?;
