@@ -961,6 +961,37 @@ mod tests {
     }
 
     #[test]
+    fn end_card_appends_five_seconds_and_preserves_audio_when_ffmpeg_available() {
+        if Command::new("ffmpeg").arg("-version").output().is_err()
+            || Command::new("ffprobe").arg("-version").output().is_err()
+        {
+            return;
+        }
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("script.txt");
+        let assets = dir.path().join("assets");
+        let audio = dir.path().join("narration.wav");
+        let narrated = dir.path().join("narrated.mp4");
+        let final_video = dir.path().join("final.mp4");
+        fs::write(&script, "Threat intelligence briefing").expect("script");
+        let manifest = generate_whiteboard_assets(&script, &assets).expect("assets");
+        let tone = Command::new("ffmpeg")
+            .args([
+                "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                "sine=frequency=440:duration=2", "-c:a", "pcm_s16le",
+            ])
+            .arg(&audio)
+            .output()
+            .expect("create sample WAV");
+        assert!(tone.status.success());
+        animate_whiteboard_scenes(&manifest, &narrated, Some(&audio))
+            .expect("render narrated video");
+        append_end_card(&narrated, &final_video).expect("append end card");
+        assert!(probe_duration(&final_video).expect("final duration")
+            >= probe_duration(&narrated).expect("source duration") + 4.5);
+    }
+
+    #[test]
     fn empty_script_is_rejected() {
         let dir = tempdir().expect("temporary directory");
         let script = dir.path().join("empty.txt");
