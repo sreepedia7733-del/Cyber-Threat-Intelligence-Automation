@@ -239,14 +239,6 @@ fn probe_duration(path: &Path) -> Result<f64> {
     Ok(duration)
 }
 
-fn probe_duration(path: &Path) -> Result<f64> {
-    let result = Command::new("ffprobe").args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"]).arg(path).output().context("execute ffprobe to inspect media duration")?;
-    anyhow::ensure!(result.status.success(), "ffprobe could not inspect {}", path.display());
-    let duration = String::from_utf8_lossy(&result.stdout).trim().parse::<f64>().context("ffprobe returned an invalid media duration")?;
-    anyhow::ensure!(duration.is_finite() && duration > 0.0, "invalid media duration");
-    Ok(duration)
-}
-
 fn ensure_ffmpeg() -> Result<()> {
     let result = Command::new("ffmpeg")
         .arg("-version")
