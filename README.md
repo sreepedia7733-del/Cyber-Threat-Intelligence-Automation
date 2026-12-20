@@ -95,7 +95,7 @@ cargo run -- run-stage --date 2026-12-19 --stage storyboard
 cargo run -- run-stage --date 2026-12-19 --stage visual-assets --input approved-script.txt
 cargo run -- run-stage --date 2026-12-19 --stage validate-visuals --input output/production/2026-12-19/visual-assets/assets/scene-manifest.json
 cargo run -- run-stage --date 2026-12-19 --stage animate-scenes --input output/production/2026-12-19/visual-assets/assets/scene-manifest.json
-cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --voice en-in+f3
+cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --engine neural --voice female
 cargo run -- run-stage --date 2026-12-19 --stage sync-narration --input output/audio/narration.wav
 cargo run -- run-stage --date 2026-12-19 --stage subtitles
 cargo run -- run-stage --date 2026-12-19 --stage transitions
@@ -122,14 +122,15 @@ Generate original whiteboard assets from an approved script. Each non-empty line
 cargo run -- whiteboard-assets --input approved-script.txt --output output/production/assets
 ```
 
-Generate offline narration from an approved English narration script (requires eSpeak NG and FFmpeg/ffprobe):
+Generate human-sounding Indian-English narration from an approved English script. Install the optional local ONNX TTS dependencies once:
 
 ```bash
-cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --voice en-in+f3 --speed 155 --pitch 55
+python3 -m pip install -r requirements-tts.txt
+cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --engine neural --voice female --neural-speed 1.0
 cargo run -- generate-subtitles --input approved-narration.txt --audio output/audio/narration.wav --output output/audio/subtitles.srt
 ```
 
-The default backend is eSpeak NG, a free offline speech engine. Its Indian-English female variant is a generic synthetic voice; it does not clone or reproduce the supplied reference recording. Paragraph pauses are added through SSML and a small word gap is used to make delivery less rushed. Speed and pitch remain adjustable, but this is a pacing improvement—not a natural voice-cloning upgrade. The recording remains a style guide only.
+The default neural backend uses the open Indian-English female voice from **Indic Tiny TTS** (22.5M parameters, CC-BY-4.0). It runs locally on CPU through ONNX Runtime; the model is downloaded from Hugging Face on first use and cached for later offline synthesis. It does not call a hosted inference API and does not clone the supplied recording. The Rust CLI orchestrates the process; `scripts/neural_tts.py` is a thin adapter to the model. Paragraph breaks become short natural pauses. Use `--voice male` to select the male voice, or `--engine espeak-ng --voice en-in+f3 --speed 155 --pitch 55` for the smaller legacy fallback. Model card and licence: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english. The generated voice is synthetic, even though it should sound substantially more natural than eSpeak NG; review a sample before using it in a published episode.
 
 Subtitle cues are wrapped for readability and timed proportionally to the measured WAV duration using each cue's word count. This is deterministic and keeps the final cue inside the audio, but it is not forced alignment; exact word-level timing still needs a dedicated offline aligner.
 
