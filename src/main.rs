@@ -88,10 +88,19 @@ fn main() -> Result<()> {
             let video = media::animate_whiteboard_scenes(&manifest, &output, audio.as_deref())?;
             println!("Animated scene video created: {}", video.display());
         }
-        Commands::Narrate { input, output, voice, speed, pitch } => {
-            let wav = audio::generate_narration(&input, &output, &voice, speed, pitch)?;
-            println!("Offline narration WAV created: {}", wav.display());
-            println!("Voice backend: eSpeak NG ({voice}); the supplied recording is not used as audio.");
+        Commands::Narrate {
+            input, output, engine, voice, speed, pitch, neural_speed, model_id, tts_script,
+        } => {
+            let wav = audio::generate_narration(
+                &input, &output, &engine, &voice, speed, pitch, neural_speed, &model_id, &tts_script,
+            )?;
+            println!("Narration WAV created: {}", wav.display());
+            if engine == "neural" {
+                println!("Voice backend: local Indian-English neural TTS ({voice}); model cached after first use.");
+            } else {
+                println!("Voice backend: eSpeak NG ({voice}); synthetic fallback.");
+            }
+            println!("The supplied recording remains a voice-style reference and is not used as episode audio.");
         }
         Commands::GenerateSubtitles { input, audio, output } => {
             subtitles::generate_subtitles(&input, &audio, &output)?;
