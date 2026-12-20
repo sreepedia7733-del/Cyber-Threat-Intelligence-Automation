@@ -34,7 +34,7 @@ pub enum Commands {
         #[arg(long, default_value = "output/research")]
         output: PathBuf,
     },
-    /// Mark a candidate verified after an analyst reviews independent evidence.
+    /// Show production stage status for a reporting date.\n    PipelineStatus {\n        #[arg(long)]\n        date: String,\n        #[arg(long, default_value = "output/production")]\n        root: PathBuf,\n    },\n    /// Run one resumable production stage after its prerequisite has completed.\n    RunStage {\n        #[arg(long)]\n        date: String,\n        #[arg(long)]\n        stage: String,\n        #[arg(long, default_value = "output/production")]\n        root: PathBuf,\n        #[arg(long)]\n        input: Option<PathBuf>,\n    },\n    /// Mark a candidate verified after an analyst reviews independent evidence.
     VerifyStory {
         #[arg(long)]
         report: PathBuf,
