@@ -82,8 +82,7 @@ pub fn generate_whiteboard_assets(script: &Path, output: &Path) -> Result<PathBu
 pub fn animate_whiteboard_scenes(manifest_path: &Path, output: &Path) -> Result<PathBuf> {
     let raw = fs::read_to_string(manifest_path)
         .with_context(|| format!("read scene manifest {}", manifest_path.display()))?;
-    let manifest: SceneManifest =
-        serde_json::from_str(&raw).context("parse scene manifest")?;
+    let manifest: SceneManifest = serde_json::from_str(&raw).context("parse scene manifest")?;
     validate_manifest(&manifest)?;
     ensure_ffmpeg()?;
 
@@ -105,7 +104,11 @@ pub fn animate_whiteboard_scenes(manifest_path: &Path, output: &Path) -> Result<
             "file '{}'
 duration {:.3}
 ",
-            frame.display().to_string().replace('\\', "/").replace('\'', "'\\''"),
+            frame
+                .display()
+                .to_string()
+                .replace('\\', "/")
+                .replace('\'', "'\\''"),
             manifest.frames_per_scene_seconds
         ));
     }
@@ -170,10 +173,7 @@ fn ensure_ffmpeg() -> Result<()> {
 }
 
 fn validate_manifest(manifest: &SceneManifest) -> Result<()> {
-    anyhow::ensure!(
-        manifest.version == 1,
-        "unsupported scene manifest version"
-    );
+    anyhow::ensure!(manifest.version == 1, "unsupported scene manifest version");
     anyhow::ensure!(
         !manifest.scenes.is_empty() && manifest.scenes.len() <= 10,
         "scene count must be between 1 and 10"
@@ -285,15 +285,7 @@ fn outline_rect(p: &mut [u8], x: usize, y: usize, w: usize, h: usize, t: usize, 
     rect(p, x + w - t, y, t, h, c);
 }
 
-fn line(
-    p: &mut [u8],
-    x0: usize,
-    y0: usize,
-    x1: usize,
-    y1: usize,
-    c: [u8; 3],
-    thickness: usize,
-) {
+fn line(p: &mut [u8], x0: usize, y0: usize, x1: usize, y1: usize, c: [u8; 3], thickness: usize) {
     let dx = x1 as isize - x0 as isize;
     let dy = y1 as isize - y0 as isize;
     let steps = dx.unsigned_abs().max(dy.unsigned_abs()).max(1);
