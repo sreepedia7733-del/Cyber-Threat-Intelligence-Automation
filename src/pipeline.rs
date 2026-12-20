@@ -124,6 +124,20 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
     } else {
         None
     };
+    if stage == "validate-visuals" {
+        let manifest = input.context("validate-visuals requires --input <scene-manifest.json>")?;
+        media::validate_whiteboard_assets(manifest)?;
+        let record = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "manifest": manifest,
+            "status": "completed",
+            "note": "Every SVG title, PPM header, dimensions and pixel payload passed validation."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
     if stage == "visual-assets" {
         let script = input.context("visual-assets requires --input <approved-script>")?;
         let asset_dir = output
@@ -145,7 +159,7 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
     if stage == "animate-scenes" {
         let manifest = input.context("animate-scenes requires --input <scene-manifest.json>")?;
         let video = output.with_extension("mp4");
-        let rendered = media::animate_whiteboard_scenes(manifest, &video)?;
+        let rendered = media::animate_whiteboard_scenes(manifest, &video, None)?;
         let record = serde_json::json!({
             "stage": stage,
             "created_at": Utc::now(),
@@ -154,6 +168,27 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
             "note": "H.264 scene video rendered and checked with ffprobe."
         });
         fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
+    if stage == "sync-narration" {
+        let audio = input.context("sync-narration requires --input <narration.wav>")?;
+        let date_dir = output.parent().and_then(Path::parent).context("could not locate production date directory")?;
+        let animation_record = date_dir.join("animate-scenes").join("animate-scenes.json");
+        let record: serde_json::Value = serde_json::from_slice(&fs::read(&animation_record)
+            .with_context(|| format!("read animation stage artifact {}", animation_record.display()))?)?;
+        let video = record["video"].as_str().context("animation stage artifact has no video path")?;
+        let narrated = output.with_extension("mp4");
+        let rendered = media::mux_narration(Path::new(video), audio, &narrated)?;
+        let artifact = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "video": rendered,
+            "audio": audio,
+            "status": "completed",
+            "note": "Narration WAV muxed to H.264 video; ffprobe confirmed H.264 and AAC streams."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&artifact)?)?;
         return Ok(());
     }
 
