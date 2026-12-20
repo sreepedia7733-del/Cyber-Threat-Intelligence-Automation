@@ -1,4 +1,4 @@
-mod cli;
+mod audio;\nmod cli;
 mod config;
 mod media;
 mod pipeline;
@@ -86,6 +86,12 @@ fn main() -> Result<()> {
         Commands::AnimateScenes { manifest, output } => {
             let video = media::animate_whiteboard_scenes(&manifest, &output)?;
             println!("Animated scene video created: {}", video.display());
+        }
+
+        Commands::Narrate { input, output, voice, speed, pitch } => {
+            let wav = audio::generate_narration(&input, &output, &voice, speed, pitch)?;
+            println!("Offline narration WAV created: {}", wav.display());
+            println!("Voice backend: eSpeak NG ({voice}); the supplied recording is not used as audio.");
         }
 
         Commands::VerifyStory {
