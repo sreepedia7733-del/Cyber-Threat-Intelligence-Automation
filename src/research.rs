@@ -8,7 +8,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
-use chrono_tz::Kolkata;
+use chrono_tz::Asia::Kolkata;
 use feed_rs::parser;
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
