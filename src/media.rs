@@ -78,6 +78,44 @@ pub fn generate_whiteboard_assets(script: &Path, output: &Path) -> Result<PathBu
     Ok(manifest_path)
 }
 
+/// Validate generated SVG and PPM assets before they enter the animation stage.
+pub fn validate_whiteboard_assets(manifest_path: &Path) -> Result<()> {
+    let raw = fs::read_to_string(manifest_path).context("read scene manifest for validation")?;
+    let manifest: SceneManifest = serde_json::from_str(&raw).context("parse scene manifest")?;
+    validate_manifest(&manifest)?;
+    let header = format!("P6\\n{WIDTH} {HEIGHT}\\n255\\n");
+    for scene in &manifest.scenes {
+        let svg = fs::read_to_string(&scene.svg).with_context(|| format!("read SVG {}", scene.svg))?;
+        anyhow::ensure!(svg.contains("<svg") && svg.contains(&xml_escape(&scene.title)), "SVG validation failed for scene {}", scene.index);
+        let ppm = fs::read(&scene.frame).with_context(|| format!("read PPM {}", scene.frame))?;
+        anyhow::ensure!(ppm.starts_with(header.as_bytes()), "PPM header invalid for scene {}", scene.index);
+        anyhow::ensure!(ppm.len() == header.len() + WIDTH * HEIGHT * 3, "PPM pixel payload size invalid for scene {}", scene.index);
+    }
+    Ok(())
+}
+
+/// Attach an approved narration WAV to a rendered scene video and validate both streams.
+pub fn mux_narration(video: &Path, audio: &Path, output: &Path) -> Result<PathBuf> {
+    anyhow::ensure!(video.is_file(), "scene video does not exist: {}", video.display());
+    anyhow::ensure!(audio.is_file(), "narration audio does not exist: {}", audio.display());
+    ensure_ffmpeg()?;
+    if let Some(parent) = output.parent() { fs::create_dir_all(parent)?; }
+    let result = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(video).arg("-i").arg(audio)
+        .args(["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"])
+        .arg(output).output().context("mux narration into scene video")?;
+    if !result.status.success() { bail!("FFmpeg narration mux failed: {}", String::from_utf8_lossy(&result.stderr)); }
+    let probe = Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0"])
+        .arg(output).output().context("validate narrated MP4 streams")?;
+    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect narrated MP4");
+    let streams = String::from_utf8_lossy(&probe.stdout);
+    anyhow::ensure!(streams.contains("video") && streams.contains("h264") && streams.contains("audio") && streams.contains("aac"), "narrated MP4 must contain H.264 video and AAC audio; got {streams}");
+    anyhow::ensure!(output.is_file() && fs::metadata(output)?.len() > 1024, "narrated MP4 is empty");
+    Ok(output.to_path_buf())
+}
+
 /// Animate generated whiteboard frames into an H.264 MP4 using local FFmpeg.
 pub fn animate_whiteboard_scenes(
     manifest_path: &Path,
