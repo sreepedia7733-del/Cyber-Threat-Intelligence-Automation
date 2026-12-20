@@ -239,6 +239,40 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
         return Ok(());
     }
 
+    if stage == "quality-check" {
+        let date_dir = output
+            .parent()
+            .and_then(Path::parent)
+            .context("could not locate production date directory")?;
+        let end_card_path = date_dir.join("end-card").join("end-card.json");
+        let subtitle_path = date_dir.join("subtitles").join("subtitles.json");
+        let end_card: serde_json::Value = serde_json::from_slice(
+            &fs::read(&end_card_path)
+                .with_context(|| format!("read end-card artifact {}", end_card_path.display()))?,
+        )?;
+        let subtitles: serde_json::Value = serde_json::from_slice(
+            &fs::read(&subtitle_path)
+                .with_context(|| format!("read subtitle artifact {}", subtitle_path.display()))?,
+        )?;
+        let video = end_card["video"]
+            .as_str()
+            .context("end-card artifact has no final video path")?;
+        let srt = subtitles["subtitle_file"]
+            .as_str()
+            .context("subtitle artifact has no subtitle file path")?;
+        let report = media::quality_check_final_video(Path::new(video), Path::new(srt))?;
+        let record = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "video": video,
+            "quality_report": report,
+            "status": "completed",
+            "note": "Final video passed technical stream, resolution, duration, file integrity and subtitle timing checks."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
     if stage == "end-card" {
         let date_dir = output
             .parent()
