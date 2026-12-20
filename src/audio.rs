@@ -51,7 +51,7 @@ fn to_ssml(text: &str) -> String {
                 .replace('>', "&gt;")
         })
         .collect();
-    format!("<speak>{}</speak>", paragraphs.join("<break time=\\"350ms\\"/>"))
+    format!("<speak>{}</speak>", paragraphs.join(r#"<break time="350ms"/>"#))
 }
 
 #[cfg(test)]
@@ -62,7 +62,7 @@ mod tests {
     fn ssml_escapes_markup_and_adds_paragraph_pauses() {
         let markup = to_ssml("First <alert> & update.\n\nSecond paragraph.");
         assert!(markup.contains("&lt;alert&gt; &amp; update."));
-        assert!(markup.contains("<break time=\\"350ms\\"/>"));
+        assert!(markup.contains(r#"<break time="350ms"/>"#));
     }
     use tempfile::tempdir;
 
