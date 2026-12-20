@@ -1,7 +1,7 @@
 mod cli;
 mod config;
-mod pipeline;
 mod media;
+mod pipeline;
 mod research;
 
 use anyhow::{Context, Result};
