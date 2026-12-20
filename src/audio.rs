@@ -59,7 +59,7 @@ mod tests {
 
     #[test]
     fn ssml_escapes_markup_and_adds_paragraph_pauses() {
-        let markup = to_ssml("First <alert> & update.\\n\\nSecond paragraph.");
+        let markup = to_ssml("First <alert> & update.\n\nSecond paragraph.");
         assert!(markup.contains("&lt;alert&gt; &amp; update."));
         assert!(markup.contains("<break time=\\"350ms\\"/>"));
     }
