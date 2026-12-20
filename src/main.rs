@@ -29,8 +29,7 @@ fn main() -> Result<()> {
             println!("Publication target: {}", config.publication.time);
             println!(
                 "Verified-story threshold: {} of up to {} stories",
-                config.publication.minimum_verified_stories,
-                config.publication.maximum_stories
+                config.publication.minimum_verified_stories, config.publication.maximum_stories
             );
         }
         Commands::Status => {
