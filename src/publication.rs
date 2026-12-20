@@ -258,7 +258,7 @@ mod tests {
 
     #[test]
     fn chapters_start_at_zero_and_include_each_verified_story() {
-        let stories = vec![
+        let stories = [
             json!({"title":"First incident"}),
             json!({"title":"Second incident"}),
         ];
