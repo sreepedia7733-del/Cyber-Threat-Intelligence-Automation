@@ -68,6 +68,19 @@ pub enum Commands {
         output: PathBuf,
     },
 
+    /// Generate offline narration WAV from an approved English narration script.
+    Narrate {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long, default_value = "output/audio/narration.wav")]
+        output: PathBuf,
+        #[arg(long, default_value = "en-in+f3")]
+        voice: String,
+        #[arg(long, default_value_t = 155)]
+        speed: u16,
+        #[arg(long, default_value_t = 55)]
+        pitch: u8,
+    },
     /// Mark a candidate verified after an analyst reviews independent evidence.
     VerifyStory {
         #[arg(long)]
