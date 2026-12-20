@@ -6,7 +6,7 @@ A Rust-based cybersecurity intelligence research and YouTube production pipeline
 
 ## Pipeline
 
-Research → Verification → Persistent story records → Narration → Audio → Whiteboard video → End card → Thumbnail → SEO metadata → YouTube scheduling.
+Research → Analyst verification → Narration → Whiteboard video → Subtitles → End card → Quality check → Thumbnail + SEO package → Manual review → YouTube scheduling.
 
 The workflow is designed to persist each stage and resume from the last successful stage. Publishing must be gated by verification and at least one verified story, with no more than 10 stories included in a research report.
 
@@ -17,8 +17,8 @@ The workflow is designed to persist each stage and resume from the last successf
 3. Google Sheets integration and durable workflow state.
 4. Narration and audio generation.
 5. Whiteboard video production and end card.
-6. Thumbnail and SEO metadata.
-7. YouTube upload and scheduling.
+6. **Thumbnail and SEO metadata:** local thumbnail PNG, verified-story title/description, tags, hashtags, evidence links and draft chapters. Manual review required.
+7. YouTube upload and scheduling (not implemented; no automatic publishing).
 8. End-to-end testing, recovery and daily automation.
 
 ## Phase 2: research
@@ -145,3 +145,20 @@ The animation command checks that FFmpeg is available, validates the manifest an
 ### CTIA narration voice reference
 
 The supplied ~42-second recording is the style reference for future English narration: energetic and confident Indian English delivery, clear diction, natural pacing, and emphasis on cybersecurity terminology. It is not used as the episode's audio track. The reference file is not stored in GitHub; keep it locally under `assets/voice-reference/` and do not commit it without confirming redistribution rights. A TTS voice that reproduces the reference requires a compatible provider/model and explicit local configuration; the current free, offline renderer does not clone voices.
+
+
+## Phase 5: thumbnail and YouTube SEO package
+
+After the final video passes the quality-check stage, generate the local publication package from the analyst-reviewed research JSON:
+
+```bash
+cargo run -- run-stage --date 2026-12-19 --stage publication-package --input output/research/research-2026-12-19.json
+```
+
+The stage refuses to run unless the research report's publication gate is passed, the required number of stories are explicitly marked `verified`, and the final video quality report is passed. It creates these files under `output/production/YYYY-MM-DD/publication-package/`:
+
+- `thumbnail.png`: locally rendered 1280×720 whiteboard-style thumbnail. It uses original CTIA artwork and FFmpeg; no image-generation API is called.
+- `youtube-metadata.json`: draft title, description, tags, hashtags, chapters, source references, duration and verification disclaimer.
+- `youtube-description.txt`: copy-ready description with story/source links and SOC analysis.
+
+Chapter positions are evenly distributed estimates until scene-level narration markers are available. Review chapter positions and all generated metadata before upload. The title is capped at 100 characters and tags are capped below YouTube's 500-character combined tag limit. Metadata is marked `draft_review_required`. This stage does not upload, schedule or publish a video.
