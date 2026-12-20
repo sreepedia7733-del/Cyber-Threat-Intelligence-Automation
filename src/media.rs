@@ -54,7 +54,7 @@ pub fn generate_whiteboard_assets(script: &Path, output: &Path) -> Result<PathBu
         let frame_path = output.join(format!("scene-{index:03}.ppm"));
 
         fs::write(&svg_path, svg_scene(index, title))?;
-        write_ppm_frame(&frame_path, index)?;
+        write_ppm_frame(&frame_path, index, title)?;
 
         assets.push(SceneAsset {
             index,
@@ -157,6 +157,18 @@ duration {:.3}
         "FFmpeg did not create a valid non-empty MP4"
     );
 
+    let probe = Command::new("ffprobe")
+        .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0"])
+        .arg(output)
+        .output()
+        .context("execute ffprobe to validate the rendered video")?;
+    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect the rendered MP4");
+    let stream_info = String::from_utf8_lossy(&probe.stdout);
+    anyhow::ensure!(
+        stream_info.contains("h264") && stream_info.contains("1280") && stream_info.contains("720"),
+        "rendered MP4 must contain a 1280x720 H.264 video stream; ffprobe reported: {stream_info}"
+    );
+
     Ok(output.to_path_buf())
 }
 
@@ -216,7 +228,7 @@ fn xml_escape(value: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-fn write_ppm_frame(path: &Path, scene: usize) -> Result<()> {
+fn write_ppm_frame(path: &Path, scene: usize, title: &str) -> Result<()> {
     let mut pixels = vec![250u8; WIDTH * HEIGHT * 3];
 
     // Fine light-grey graph-paper grid.
@@ -236,16 +248,53 @@ fn write_ppm_frame(path: &Path, scene: usize) -> Result<()> {
     outline_rect(&mut pixels, 72, 66, 1136, 588, 5, [45, 52, 60]);
     rect(&mut pixels, 112, 142, 1056, 8, [40, 120, 200]);
 
-    // Connected-node diagram in charcoal and blue.
-    line(&mut pixels, 420, 420, 640, 320, [55, 63, 72], 7);
-    line(&mut pixels, 640, 320, 860, 420, [55, 63, 72], 7);
-    line(&mut pixels, 420, 420, 640, 530, [55, 63, 72], 7);
-    line(&mut pixels, 640, 530, 860, 420, [55, 63, 72], 7);
-    circle(&mut pixels, 420, 420, 46, [40, 120, 200]);
-    circle(&mut pixels, 640, 320, 46, [55, 63, 72]);
-    circle(&mut pixels, 860, 420, 46, [55, 63, 72]);
-    circle(&mut pixels, 640, 530, 46, [55, 63, 72]);
-    circle(&mut pixels, 640, 320, 15, [40, 120, 200]);
+    // Render a readable, scene-specific headline into the actual video frame.
+    let title_chars: Vec<char> = title.chars().map(|c| c.to_ascii_uppercase()).collect();
+    for (row, chunk) in title_chars.chunks(44).take(2).enumerate() {
+        let line_text: String = chunk.iter().collect();
+        draw_text(&mut pixels, 112, 190 + row * 48, &line_text, 4, [37, 44, 52]);
+    }
+    draw_text(&mut pixels, 112, 600, &format!("CTIA  /  SCENE {scene:02}"), 2, [40, 120, 200]);
+
+    // Connected-node diagram in charcoal and blue. Its topology changes by scene
+    // so consecutive scenes are not merely identical copies.
+    match scene % 4 {
+        0 => {
+            line(&mut pixels, 420, 420, 640, 320, [55, 63, 72], 7);
+            line(&mut pixels, 640, 320, 860, 420, [55, 63, 72], 7);
+            line(&mut pixels, 420, 420, 640, 530, [55, 63, 72], 7);
+            line(&mut pixels, 640, 530, 860, 420, [55, 63, 72], 7);
+            circle(&mut pixels, 420, 420, 46, [40, 120, 200]);
+            circle(&mut pixels, 640, 320, 46, [55, 63, 72]);
+            circle(&mut pixels, 860, 420, 46, [55, 63, 72]);
+            circle(&mut pixels, 640, 530, 46, [55, 63, 72]);
+        }
+        1 => {
+            for x in [390, 565, 740, 915] {
+                rect(&mut pixels, x, 390, 110, 70, [225, 239, 250]);
+                outline_rect(&mut pixels, x, 390, 110, 70, 4, [55, 63, 72]);
+            }
+            line(&mut pixels, 500, 425, 565, 425, [40, 120, 200], 8);
+            line(&mut pixels, 675, 425, 740, 425, [40, 120, 200], 8);
+            line(&mut pixels, 850, 425, 915, 425, [40, 120, 200], 8);
+        }
+        2 => {
+            circle(&mut pixels, 640, 430, 105, [40, 120, 200]);
+            circle(&mut pixels, 640, 430, 68, [55, 63, 72]);
+            line(&mut pixels, 640, 325, 640, 250, [55, 63, 72], 8);
+            line(&mut pixels, 545, 485, 465, 535, [55, 63, 72], 8);
+            line(&mut pixels, 735, 485, 815, 535, [55, 63, 72], 8);
+        }
+        _ => {
+            for (x, y) in [(440, 365), (840, 365), (640, 520)] {
+                rect(&mut pixels, x - 48, y - 35, 96, 70, [225, 239, 250]);
+                outline_rect(&mut pixels, x - 48, y - 35, 96, 70, 4, [55, 63, 72]);
+            }
+            line(&mut pixels, 488, 365, 792, 365, [40, 120, 200], 8);
+            line(&mut pixels, 470, 400, 610, 485, [55, 63, 72], 8);
+            line(&mut pixels, 810, 400, 670, 485, [55, 63, 72], 8);
+        }
+    }
 
     // Scene number marker.
     rect(
@@ -261,6 +310,50 @@ fn write_ppm_frame(path: &Path, scene: usize) -> Result<()> {
     file.extend_from_slice(&pixels);
     fs::write(path, file)?;
     Ok(())
+}
+
+
+fn draw_text(p: &mut [u8], x: usize, y: usize, text: &str, scale: usize, color: [u8; 3]) {
+    let mut cursor = x;
+    for ch in text.chars() {
+        if ch == ' ' { cursor += 4 * scale; continue; }
+        let rows = glyph(ch);
+        for (row, bits) in rows.iter().enumerate() {
+            for col in 0..5 {
+                if bits & (1 << (4 - col)) != 0 {
+                    rect(p, cursor + col * scale, y + row * scale, scale, scale, color);
+                }
+            }
+        }
+        cursor += 6 * scale;
+        if cursor + 5 * scale >= WIDTH { break; }
+    }
+}
+
+fn glyph(ch: char) -> [u8; 7] {
+    match ch {
+        'A' => [14,17,17,31,17,17,17], 'B' => [30,17,17,30,17,17,30],
+        'C' => [14,17,16,16,16,17,14], 'D' => [30,17,17,17,17,17,30],
+        'E' => [31,16,16,30,16,16,31], 'F' => [31,16,16,30,16,16,16],
+        'G' => [14,17,16,23,17,17,15], 'H' => [17,17,17,31,17,17,17],
+        'I' => [14,4,4,4,4,4,14], 'J' => [7,2,2,2,18,18,12],
+        'K' => [17,18,20,24,20,18,17], 'L' => [16,16,16,16,16,16,31],
+        'M' => [17,27,21,21,17,17,17], 'N' => [17,25,21,19,17,17,17],
+        'O' => [14,17,17,17,17,17,14], 'P' => [30,17,17,30,16,16,16],
+        'Q' => [14,17,17,17,21,18,13], 'R' => [30,17,17,30,20,18,17],
+        'S' => [15,16,16,14,1,1,30], 'T' => [31,4,4,4,4,4,4],
+        'U' => [17,17,17,17,17,17,14], 'V' => [17,17,17,17,17,10,4],
+        'W' => [17,17,17,21,21,21,10], 'X' => [17,17,10,4,10,17,17],
+        'Y' => [17,17,10,4,4,4,4], 'Z' => [31,1,2,4,8,16,31],
+        '0' => [14,17,19,21,25,17,14], '1' => [4,12,4,4,4,4,14],
+        '2' => [14,17,1,2,4,8,31], '3' => [30,1,1,14,1,1,30],
+        '4' => [2,6,10,18,31,2,2], '5' => [31,16,16,30,1,1,30],
+        '6' => [14,16,16,30,17,17,14], '7' => [31,1,2,4,8,8,8],
+        '8' => [14,17,17,14,17,17,14], '9' => [14,17,17,15,1,1,14],
+        ':' => [0,4,4,0,4,4,0], '.' => [0,0,0,0,0,6,6],
+        '-' => [0,0,0,31,0,0,0], '/' => [1,2,2,4,8,8,16],
+        '?' => [14,17,1,2,4,0,4], _ => [0,0,0,0,0,0,0],
+    }
 }
 
 fn set_pixel(p: &mut [u8], x: usize, y: usize, c: [u8; 3]) {
@@ -335,5 +428,45 @@ fn circle(p: &mut [u8], cx: usize, cy: usize, radius: usize, c: [u8; 3]) {
             x -= 1;
             err -= 2 * x + 1;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn generated_assets_include_title_and_valid_ppm_payload() {
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("script.txt");
+        let output = dir.path().join("assets");
+        fs::write(&script, "Phishing incident analysis\nRansomware response").expect("write script");
+
+        let manifest_path = generate_whiteboard_assets(&script, &output).expect("generate assets");
+        let manifest: SceneManifest = serde_json::from_slice(
+            &fs::read(&manifest_path).expect("read manifest")
+        ).expect("parse manifest");
+        assert_eq!(manifest.scenes.len(), 2);
+
+        let svg = fs::read_to_string(&manifest.scenes[0].svg).expect("read SVG");
+        assert!(svg.contains("Phishing incident analysis"));
+        let ppm = fs::read(&manifest.scenes[0].frame).expect("read PPM");
+        let header = format!("P6\n{WIDTH} {HEIGHT}\n255\n");
+        assert!(ppm.starts_with(header.as_bytes()));
+        assert_eq!(ppm.len(), header.len() + WIDTH * HEIGHT * 3);
+    }
+
+    #[test]
+    fn svg_text_is_escaped() {
+        assert_eq!(xml_escape("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
+    }
+
+    #[test]
+    fn empty_script_is_rejected() {
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("empty.txt");
+        fs::write(&script, " \n\n").expect("write script");
+        assert!(generate_whiteboard_assets(&script, &dir.path().join("out")).is_err());
     }
 }
