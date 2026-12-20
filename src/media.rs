@@ -1044,6 +1044,43 @@ mod tests {
     }
 
     #[test]
+    fn final_quality_check_accepts_valid_video_and_subtitles() {
+        if Command::new("ffmpeg").arg("-version").output().is_err()
+            || Command::new("ffprobe").arg("-version").output().is_err()
+        {
+            return;
+        }
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("script.txt");
+        let assets = dir.path().join("assets");
+        let audio = dir.path().join("narration.wav");
+        let narrated = dir.path().join("narrated.mp4");
+        let final_video = dir.path().join("final.mp4");
+        let srt = dir.path().join("captions.srt");
+        fs::write(&script, "Threat intelligence briefing").expect("script");
+        let manifest = generate_whiteboard_assets(&script, &assets).expect("assets");
+        let tone = Command::new("ffmpeg")
+            .args([
+                "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                "sine=frequency=440:duration=2", "-c:a", "pcm_s16le",
+            ])
+            .arg(&audio)
+            .output()
+            .expect("create sample WAV");
+        assert!(tone.status.success());
+        animate_whiteboard_scenes(&manifest, &narrated, Some(&audio))
+            .expect("render narrated video");
+        append_end_card(&narrated, &final_video).expect("append end card");
+        fs::write(&srt, "1\n00:00:00,000 --> 00:00:01,500\nThreat intelligence briefing\n")
+            .expect("write SRT");
+        let report = quality_check_final_video(&final_video, &srt).expect("quality check");
+        assert_eq!(report["status"], "passed");
+        assert_eq!(report["video_codec"], "h264");
+        assert_eq!(report["audio_codec"], "aac");
+        assert_eq!(report["subtitle_cue_count"], 1);
+    }
+
+    #[test]
     fn end_card_appends_five_seconds_and_preserves_audio_when_ffmpeg_available() {
         if Command::new("ffmpeg").arg("-version").output().is_err()
             || Command::new("ffprobe").arg("-version").output().is_err()
