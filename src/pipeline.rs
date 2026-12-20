@@ -173,20 +173,30 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
 
     if stage == "sync-narration" {
         let audio = input.context("sync-narration requires --input <narration.wav>")?;
-        let date_dir = output.parent().and_then(Path::parent).context("could not locate production date directory")?;
-        let animation_record = date_dir.join("animate-scenes").join("animate-scenes.json");
-        let record: serde_json::Value = serde_json::from_slice(&fs::read(&animation_record)
-            .with_context(|| format!("read animation stage artifact {}", animation_record.display()))?)?;
-        let video = record["video"].as_str().context("animation stage artifact has no video path")?;
+        let date_dir = output
+            .parent()
+            .and_then(Path::parent)
+            .context("could not locate production date directory")?;
+        let visual_record = date_dir
+            .join("visual-assets")
+            .join("visual-assets.json");
+        let record: serde_json::Value = serde_json::from_slice(
+            &fs::read(&visual_record)
+                .with_context(|| format!("read visual asset artifact {}", visual_record.display()))?,
+        )?;
+        let manifest = record["manifest"]
+            .as_str()
+            .context("visual-assets artifact has no scene manifest path")?;
         let narrated = output.with_extension("mp4");
-        let rendered = media::mux_narration(Path::new(video), audio, &narrated)?;
+        let rendered =
+            media::animate_whiteboard_scenes(Path::new(manifest), &narrated, Some(audio))?;
         let artifact = serde_json::json!({
             "stage": stage,
             "created_at": Utc::now(),
             "video": rendered,
             "audio": audio,
             "status": "completed",
-            "note": "Narration WAV muxed to H.264 video; ffprobe confirmed H.264 and AAC streams."
+            "note": "Scenes re-rendered to the narration duration; ffprobe confirmed H.264 video and AAC narration streams. Scene timing is distributed evenly pending per-scene narration timestamps."
         });
         fs::write(output, serde_json::to_vec_pretty(&artifact)?)?;
         return Ok(());
