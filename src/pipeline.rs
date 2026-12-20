@@ -4,6 +4,8 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+
+use crate::media;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -122,6 +124,36 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
     } else {
         None
     };
+    if stage == "visual-assets" {
+        let script = input.context("visual-assets requires --input <approved-script>")?;
+        let asset_dir = output.parent().context("stage artifact has no parent directory")?.join("assets");
+        let manifest = media::generate_whiteboard_assets(script, &asset_dir)?;
+        let record = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "manifest": manifest,
+            "status": "completed",
+            "note": "Original SVG and PPM whiteboard assets generated from the approved script."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
+    if stage == "animate-scenes" {
+        let manifest = input.context("animate-scenes requires --input <scene-manifest.json>")?;
+        let video = output.with_extension("mp4");
+        let rendered = media::animate_whiteboard_scenes(manifest, &video)?;
+        let record = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "video": rendered,
+            "status": "completed",
+            "note": "H.264 scene video rendered and checked with ffprobe."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
     let data = serde_json::json!({
         "stage": stage,
         "created_at": Utc::now(),
