@@ -623,6 +623,32 @@ fn svg_scene(index: usize, title: &str) -> String {
     )
 }
 
+
+/// Render a local 1280x720 PNG thumbnail using the existing CTIA whiteboard artwork.
+/// No hosted image service or external asset is required.
+pub fn generate_thumbnail(title: &str, output: &Path) -> Result<PathBuf> {
+    ensure_ffmpeg()?;
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let ppm = output.with_extension("thumbnail.ppm");
+    let heading = title.chars().take(86).collect::<String>();
+    write_ppm_frame(&ppm, 1, &heading)?;
+    let rendered = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(&ppm)
+        .args(["-frames:v", "1", "-c:v", "png"])
+        .arg(output)
+        .output()
+        .context("convert locally generated thumbnail frame to PNG with FFmpeg")?;
+    if !rendered.status.success() {
+        bail!("thumbnail PNG conversion failed: {}", String::from_utf8_lossy(&rendered.stderr));
+    }
+    anyhow::ensure!(output.is_file() && fs::metadata(output)?.len() > 1024, "thumbnail PNG is missing or too small");
+    fs::remove_file(ppm)?;
+    Ok(output.to_path_buf())
+}
+
 fn xml_escape(value: &str) -> String {
     value
         .replace('&', "&amp;")
