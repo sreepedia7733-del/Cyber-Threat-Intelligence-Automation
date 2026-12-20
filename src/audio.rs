@@ -53,7 +53,8 @@ fn to_ssml(text: &str) -> String {
         .collect();
     format!("<speak>{}</speak>", paragraphs.join("<break time=\\"350ms\\"/>"))
 }
-\n#[cfg(test)]
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
