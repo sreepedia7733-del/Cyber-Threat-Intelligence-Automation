@@ -226,6 +226,49 @@ duration {:.3}
     Ok(output.to_path_buf())
 }
 
+/// Burn validated English subtitles into a narrated MP4 and verify the result.
+pub fn assemble_captioned_video(video: &Path, subtitles: &Path, output: &Path) -> Result<PathBuf> {
+    anyhow::ensure!(video.is_file(), "source video does not exist: {}", video.display());
+    anyhow::ensure!(subtitles.is_file(), "subtitle file does not exist: {}", subtitles.display());
+    let subtitle_text = fs::read_to_string(subtitles)?;
+    anyhow::ensure!(subtitle_text.contains(" --> "), "subtitle file contains no SRT cues");
+    ensure_ffmpeg()?;
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let subtitle_path = subtitles.canonicalize()?;
+    let escaped = subtitle_path.to_string_lossy()
+        .replace('\\', "\\\\")
+        .replace(':', "\\:")
+        .replace('\'', "\\'");
+    let filter = format!(
+        "subtitles=filename='{escaped}':force_style='FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=32'"
+    );
+    let render = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(video)
+        .args(["-vf", &filter, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "copy", "-movflags", "+faststart"])
+        .arg(output)
+        .output()
+        .context("burn subtitles into the narrated video with FFmpeg")?;
+    if !render.status.success() {
+        bail!("subtitle assembly failed: {}", String::from_utf8_lossy(&render.stderr));
+    }
+    anyhow::ensure!(output.is_file() && fs::metadata(output)?.len() > 1024, "assembled video is empty");
+    let probe = Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height", "-of", "csv=p=0"])
+        .arg(output)
+        .output()
+        .context("probe assembled captioned video")?;
+    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect assembled video");
+    let streams = String::from_utf8_lossy(&probe.stdout);
+    anyhow::ensure!(streams.contains("video") && streams.contains("h264"), "assembled video has no H.264 video stream: {streams}");
+    anyhow::ensure!(streams.contains("audio"), "assembled narrated video has no audio stream");
+    anyhow::ensure!(probe_duration(output)? > 0.5, "assembled video duration is invalid");
+    Ok(output.to_path_buf())
+}
+
 fn probe_duration(path: &Path) -> Result<f64> {
     let result = Command::new("ffprobe")
         .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
