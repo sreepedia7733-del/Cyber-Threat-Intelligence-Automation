@@ -6,6 +6,7 @@ use std::{
 use anyhow::{Context, Result};
 
 use crate::media;
+use crate::subtitles;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -166,6 +167,34 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
             "video": rendered,
             "status": "completed",
             "note": "H.264 scene video rendered and checked with ffprobe."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
+    if stage == "subtitles" {
+        let script = input.context("subtitles requires --input <approved-narration.txt>")?;
+        let date_dir = output
+            .parent()
+            .and_then(Path::parent)
+            .context("could not locate production date directory")?;
+        let sync_record = date_dir.join("sync-narration").join("sync-narration.json");
+        let sync: serde_json::Value = serde_json::from_slice(
+            &fs::read(&sync_record)
+                .with_context(|| format!("read narration artifact {}", sync_record.display()))?,
+        )?;
+        let audio = sync["audio"]
+            .as_str()
+            .context("sync-narration artifact has no audio path")?;
+        let srt = output.with_extension("srt");
+        subtitles::generate_subtitles(script, Path::new(audio), &srt)?;
+        let record = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "subtitle_file": srt,
+            "audio": audio,
+            "status": "completed",
+            "note": "English SRT generated, validated, and timed proportionally to narration duration; sentence-level forced alignment is not yet available."
         });
         fs::write(output, serde_json::to_vec_pretty(&record)?)?;
         return Ok(());
