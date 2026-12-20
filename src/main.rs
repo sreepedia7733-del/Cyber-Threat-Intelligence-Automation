@@ -91,9 +91,16 @@ fn main() -> Result<()> {
         Commands::Narrate {
             input, output, engine, voice, speed, pitch, neural_speed, model_id, tts_script,
         } => {
-            let wav = audio::generate_narration(
-                &input, &output, &engine, &voice, speed, pitch, neural_speed, &model_id, &tts_script,
-            )?;
+            let options = audio::NarrationOptions {
+                engine: &engine,
+                voice: &voice,
+                speed,
+                pitch,
+                neural_speed,
+                model_id: &model_id,
+                tts_script: &tts_script,
+            };
+            let wav = audio::generate_narration(&input, &output, &options)?;
             println!("Narration WAV created: {}", wav.display());
             if engine == "neural" {
                 println!("Voice backend: local Indian-English neural TTS ({voice}); model cached after first use.");
