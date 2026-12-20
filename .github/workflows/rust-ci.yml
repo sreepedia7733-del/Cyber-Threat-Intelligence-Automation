@@ -18,11 +18,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install FFmpeg
         run: |
-          # The hosted runner may include a Microsoft apt feed that intermittently returns 403.
-          # FFmpeg and eSpeak NG come from Ubuntu, so disable only that unrelated feed for this job.
-          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \\
-            \\( -iname '*microsoft*' -o -iname '*prod*' \\) \\
-            -exec sh -c 'mv "$1" "$1.disabled"' _ {} \\; || true
+          # Ignore an unrelated Microsoft apt feed if it is present and unavailable.
+          for source in /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*prod*; do
+            if [ -f "$source" ]; then sudo mv "$source" "$source.disabled"; fi
+          done
           sudo apt-get update
           sudo apt-get install -y ffmpeg espeak-ng
       - name: Install Rust
