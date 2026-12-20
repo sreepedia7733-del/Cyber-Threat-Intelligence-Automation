@@ -121,10 +121,18 @@ Generate original whiteboard assets from an approved script. Each non-empty line
 cargo run -- whiteboard-assets --input approved-script.txt --output output/production/assets
 ```
 
-Animate the generated frames into an H.264 MP4:
+Generate offline narration from an approved English narration script (requires eSpeak NG and FFmpeg/ffprobe):
 
 ```bash
-cargo run -- animate-scenes --manifest output/production/assets/scene-manifest.json --output output/production/scenes.mp4
+cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --voice en-in+f3 --speed 155 --pitch 55
+```
+
+The default backend is eSpeak NG, a free offline speech engine. Its Indian-English female variant is a generic synthetic voice; it does not clone or reproduce the supplied reference recording. Speed and pitch are adjustable, but naturalness and similarity to the reference are limited. The recording remains a style guide only.
+
+Animate the generated frames into an H.264 MP4 and add the WAV narration. Scene durations are distributed across the narration duration:
+
+```bash
+cargo run -- animate-scenes --manifest output/production/assets/scene-manifest.json --output output/production/scenes.mp4 --audio output/audio/narration.wav
 ```
 
 The animation command checks that FFmpeg is available, validates the manifest and all frame files, and fails rather than marking success if FFmpeg fails or no MP4 is produced. These commands are also wired into the resumable stage engine. To run them through that engine, first complete the preceding `structure` and `storyboard` stages, then run `visual-assets --input approved-script.txt`. After `validate-visuals` is completed, run `animate-scenes --input output/production/YYYY-MM-DD/visual-assets/assets/scene-manifest.json`. The engine records the generated manifest and MP4 paths in stage artifacts. The current renderer now draws the scene headline into the actual video frame, uses several diagram layouts, and checks the final H.264 stream with `ffprobe`. It remains a first-pass whiteboard renderer rather than the final animated, narrated episode.
