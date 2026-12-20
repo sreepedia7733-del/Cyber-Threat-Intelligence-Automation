@@ -380,6 +380,90 @@ pub fn assemble_captioned_video(video: &Path, subtitles: &Path, output: &Path) -
     Ok(output.to_path_buf())
 }
 
+/// Append a five-second branded Like, Share and Subscribe end card.
+pub fn append_end_card(video: &Path, output: &Path) -> Result<PathBuf> {
+    anyhow::ensure!(video.is_file(), "assembled video does not exist: {}", video.display());
+    ensure_ffmpeg()?;
+    let source_probe = Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"])
+        .arg(video)
+        .output()
+        .context("probe assembled video before adding end card")?;
+    anyhow::ensure!(source_probe.status.success(), "could not probe assembled video");
+    anyhow::ensure!(
+        String::from_utf8_lossy(&source_probe.stdout).contains("audio"),
+        "end-card input must contain narration audio"
+    );
+
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let temp_dir = output.parent().unwrap_or_else(|| Path::new("."));
+    let card = temp_dir.join("ctia-end-card.ppm");
+    let mut pixels = vec![250u8; WIDTH * HEIGHT * 3];
+    for y in (0..HEIGHT).step_by(32) {
+        for x in 0..WIDTH {
+            set_pixel(&mut pixels, x, y, [232, 238, 243]);
+        }
+    }
+    for x in (0..WIDTH).step_by(32) {
+        for y in 0..HEIGHT {
+            set_pixel(&mut pixels, x, y, [232, 238, 243]);
+        }
+    }
+    rect(&mut pixels, 72, 66, 1136, 588, [255, 255, 255]);
+    outline_rect(&mut pixels, 72, 66, 1136, 588, 5, [45, 52, 60]);
+    rect(&mut pixels, 112, 142, 1056, 8, [40, 120, 200]);
+    draw_text(&mut pixels, 310, 235, "CYBER THREAT INTELLIGENCE", 5, [37, 44, 52]);
+    draw_text(&mut pixels, 470, 340, "LIKE  SHARE  SUBSCRIBE", 6, [40, 120, 200]);
+    draw_text(&mut pixels, 390, 475, "STAY INFORMED  STAY SECURE", 4, [55, 63, 72]);
+    let mut ppm = format!("P6\n{WIDTH} {HEIGHT}\n255\n").into_bytes();
+    ppm.extend_from_slice(&pixels);
+    fs::write(&card, ppm)?;
+
+    let render = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(video)
+        .args(["-loop", "1", "-framerate", "30", "-t", "5", "-i"])
+        .arg(&card)
+        .args([
+            "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+            "-filter_complex",
+            "[0:v]setpts=PTS-STARTPTS[v0];[1:v]trim=duration=5,setpts=PTS-STARTPTS[v1];[v0][v1]concat=n=2:v=1:a=0[v];[0:a]asetpts=PTS-STARTPTS[a0];[2:a]atrim=duration=5,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a]",
+            "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium",
+            "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+            "-movflags", "+faststart",
+        ])
+        .arg(output)
+        .output()
+        .context("append branded end card with a silent audio tail")?;
+    let _ = fs::remove_file(&card);
+    if !render.status.success() {
+        bail!("end-card rendering failed: {}", String::from_utf8_lossy(&render.stderr));
+    }
+    anyhow::ensure!(
+        output.is_file() && fs::metadata(output)?.len() > 1024,
+        "end-card video is empty"
+    );
+    let probe = Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height", "-of", "csv=p=0"])
+        .arg(output)
+        .output()
+        .context("validate end-card video")?;
+    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect end-card video");
+    let streams = String::from_utf8_lossy(&probe.stdout);
+    anyhow::ensure!(
+        streams.contains("video") && streams.contains("h264")
+            && streams.contains("audio") && streams.contains("aac"),
+        "end-card export must contain H.264 video and AAC audio: {streams}"
+    );
+    anyhow::ensure!(
+        probe_duration(output)? >= probe_duration(video)? + 4.5,
+        "end card was not appended for the expected duration"
+    );
+    Ok(output.to_path_buf())
+}
+
 fn probe_duration(path: &Path) -> Result<f64> {
     let result = Command::new("ffprobe")
         .args([
