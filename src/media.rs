@@ -83,7 +83,7 @@ pub fn validate_whiteboard_assets(manifest_path: &Path) -> Result<()> {
     let raw = fs::read_to_string(manifest_path).context("read scene manifest for validation")?;
     let manifest: SceneManifest = serde_json::from_str(&raw).context("parse scene manifest")?;
     validate_manifest(&manifest)?;
-    let header = format!("P6\\n{WIDTH} {HEIGHT}\\n255\\n");
+    let header = format!("P6\n{WIDTH} {HEIGHT}\n255\n");
     for scene in &manifest.scenes {
         let svg = fs::read_to_string(&scene.svg).with_context(|| format!("read SVG {}", scene.svg))?;
         anyhow::ensure!(svg.contains("<svg") && svg.contains(&xml_escape(&scene.title)), "SVG validation failed for scene {}", scene.index);
