@@ -17,7 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+        run: |
+          # The hosted runner may include a Microsoft apt feed that intermittently returns 403.
+          # FFmpeg and eSpeak NG come from Ubuntu, so disable only that unrelated feed for this job.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \\
+            \\( -iname '*microsoft*' -o -iname '*prod*' \\) \\
+            -exec sh -c 'mv "$1" "$1.disabled"' _ {} \\; || true
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -26,7 +33,7 @@ jobs:
         run: |
           cargo fmt --all
           cargo fmt --all -- --check
-          git diff -- src/audio.rs src/media.rs src/main.rs src/pipeline.rs
+          git diff -- src/audio.rs src/media.rs src/main.rs src/pipeline.rs src/publication.rs
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Run tests
