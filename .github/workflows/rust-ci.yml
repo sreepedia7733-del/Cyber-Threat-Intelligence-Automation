@@ -27,6 +27,8 @@ jobs:
           cargo fmt --all
           cargo fmt --all -- --check
           git diff -- src/audio.rs src/media.rs src/main.rs src/pipeline.rs
+      - name: Validate neural TTS adapter syntax
+        run: python3 -m py_compile scripts/neural_tts.py
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Run tests
