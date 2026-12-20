@@ -92,10 +92,11 @@ The Rust CLI exposes one stage at a time. Every stage writes a JSON artifact and
 cargo run -- pipeline-status --date 2026-12-19
 cargo run -- run-stage --date 2026-12-19 --stage structure --input approved-script.txt
 cargo run -- run-stage --date 2026-12-19 --stage storyboard
-cargo run -- run-stage --date 2026-12-19 --stage visual-assets
-cargo run -- run-stage --date 2026-12-19 --stage validate-visuals
-cargo run -- run-stage --date 2026-12-19 --stage animate-scenes
-cargo run -- run-stage --date 2026-12-19 --stage sync-narration --input narration.mp3
+cargo run -- run-stage --date 2026-12-19 --stage visual-assets --input approved-script.txt
+cargo run -- run-stage --date 2026-12-19 --stage validate-visuals --input output/production/2026-12-19/visual-assets/assets/scene-manifest.json
+cargo run -- run-stage --date 2026-12-19 --stage animate-scenes --input output/production/2026-12-19/visual-assets/assets/scene-manifest.json
+cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --voice en-in+f3
+cargo run -- run-stage --date 2026-12-19 --stage sync-narration --input output/audio/narration.wav
 cargo run -- run-stage --date 2026-12-19 --stage subtitles
 cargo run -- run-stage --date 2026-12-19 --stage transitions
 cargo run -- run-stage --date 2026-12-19 --stage assemble
@@ -104,7 +105,7 @@ cargo run -- run-stage --date 2026-12-19 --stage quality-check
 cargo run -- run-stage --date 2026-12-19 --stage export
 ```
 
-**Implementation boundary:** the `visual-assets` stage now calls the real whiteboard SVG/PPM generator and requires the approved script as its input. The `animate-scenes` stage now calls FFmpeg and requires the generated `scene-manifest.json` as its input; the resulting MP4 is inspected with `ffprobe` before the stage can complete. Earlier orchestration stages and later narration, subtitle, transition, assembly, end-card and export stages still need production-grade implementations. A successful scene-only MP4 is not yet the complete narrated episode.
+**Implementation boundary:** the `visual-assets` stage now calls the real whiteboard SVG/PPM generator and requires the approved script as its input. The `validate-visuals` stage checks each SVG title and every PPM header, dimensions and pixel payload. The `animate-scenes` stage calls FFmpeg with a slow Ken Burns-style camera move and requires the generated `scene-manifest.json` as its input; the resulting MP4 is inspected with `ffprobe`. The `sync-narration` stage muxes the WAV narration to the rendered MP4 and verifies H.264 video plus AAC audio. Earlier orchestration stages and later narration, subtitle, transition, assembly, end-card and export stages still need production-grade implementations. A successful scene-only MP4 is not yet the complete narrated episode.
 
 ## Narration reference audio
 
