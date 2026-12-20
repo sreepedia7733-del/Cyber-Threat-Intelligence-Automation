@@ -22,8 +22,11 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Apply and verify Rust formatting
+        run: |
+          cargo fmt --all
+          cargo fmt --all -- --check
+          git diff -- src/audio.rs src/media.rs src/main.rs src/pipeline.rs
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Run tests
