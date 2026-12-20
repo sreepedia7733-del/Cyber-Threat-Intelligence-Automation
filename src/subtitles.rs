@@ -113,10 +113,10 @@ fn validate_srt(path: &Path, audio_duration: f64) -> Result<()> {
     anyhow::ensure!(content.contains(" --> "), "SRT contains no timestamp cues");
     let cue_count = content.lines().filter(|line| line.contains(" --> ")).count();
     anyhow::ensure!(cue_count > 0, "SRT contains no cues");
-    anyhow::ensure!(content.trim_end().ends_with('\n') || content.trim_end().len() > 0, "SRT is empty");
+    anyhow::ensure!(!content.trim_end().is_empty(), "SRT is empty");
     let last_timestamp = content.lines()
         .filter_map(|line| line.split_once(" --> ").map(|(_, end)| end))
-        .last()
+        .next_back()
         .context("SRT has no end timestamp")?;
     let parts: Vec<&str> = last_timestamp.split([':', ',']).collect();
     anyhow::ensure!(parts.len() == 4, "invalid final SRT timestamp");
