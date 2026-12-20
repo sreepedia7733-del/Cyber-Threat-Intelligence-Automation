@@ -4,6 +4,7 @@ mod config;
 mod media;
 mod pipeline;
 mod research;
+mod subtitles;
 
 use anyhow::{Context, Result};
 use chrono::{NaiveDate, Utc};
@@ -79,7 +80,6 @@ fn main() -> Result<()> {
             let artifact = pipeline::run_stage(&root, &date, &stage, input.as_deref())?;
             println!("Stage completed: {}", artifact.display());
         }
-
         Commands::WhiteboardAssets { input, output } => {
             let manifest = media::generate_whiteboard_assets(&input, &output)?;
             println!("Whiteboard assets created: {}", manifest.display());
@@ -88,13 +88,16 @@ fn main() -> Result<()> {
             let video = media::animate_whiteboard_scenes(&manifest, &output, audio.as_deref())?;
             println!("Animated scene video created: {}", video.display());
         }
-
         Commands::Narrate { input, output, voice, speed, pitch } => {
             let wav = audio::generate_narration(&input, &output, &voice, speed, pitch)?;
             println!("Offline narration WAV created: {}", wav.display());
             println!("Voice backend: eSpeak NG ({voice}); the supplied recording is not used as audio.");
         }
-
+        Commands::GenerateSubtitles { input, audio, output } => {
+            subtitles::generate_subtitles(&input, &audio, &output)?;
+            println!("English SRT subtitles created and validated: {}", output.display());
+            println!("Timing is estimated from cue word counts and total narration duration.");
+        }
         Commands::VerifyStory {
             report,
             story_id,
