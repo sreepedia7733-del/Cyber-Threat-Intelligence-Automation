@@ -3,6 +3,7 @@ mod cli;
 mod config;
 mod media;
 mod pipeline;
+mod publication;
 mod research;
 mod subtitles;
 
