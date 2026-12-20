@@ -41,7 +41,7 @@ pub fn generate_narration(input: &Path, output: &Path, voice: &str, speed: u16, 
 
 fn to_ssml(text: &str) -> String {
     let paragraphs: Vec<String> = text
-        .split("\\n\\n")
+        .split("\n\n")
         .map(str::trim)
         .filter(|paragraph| !paragraph.is_empty())
         .map(|paragraph| {
@@ -56,6 +56,13 @@ fn to_ssml(text: &str) -> String {
 \n#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ssml_escapes_markup_and_adds_paragraph_pauses() {
+        let markup = to_ssml("First <alert> & update.\\n\\nSecond paragraph.");
+        assert!(markup.contains("&lt;alert&gt; &amp; update."));
+        assert!(markup.contains("<break time=\\"350ms\\"/>"));
+    }
     use tempfile::tempdir;
 
     #[test]
