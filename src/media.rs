@@ -617,13 +617,13 @@ mod tests {
         let narrated = dir.path().join("narrated.mp4");
         fs::write(&script, "Incident detection").expect("script");
         let manifest = generate_whiteboard_assets(&script, &assets).expect("assets");
-        animate_whiteboard_scenes(&manifest, &narrated, Some(&audio)).expect("narrated render");
         let tone = Command::new("ffmpeg")
             .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "pcm_s16le"])
             .arg(&audio)
             .output()
             .expect("create sample WAV");
         assert!(tone.status.success());
+        animate_whiteboard_scenes(&manifest, &narrated, Some(&audio)).expect("narrated render");
         let probe = Command::new("ffprobe")
             .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0"])
             .arg(&narrated)
