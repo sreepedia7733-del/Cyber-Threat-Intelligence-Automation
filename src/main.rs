@@ -1,4 +1,5 @@
-mod audio;\nmod cli;
+mod audio;
+mod cli;
 mod config;
 mod media;
 mod pipeline;
