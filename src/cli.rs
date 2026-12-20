@@ -52,6 +52,22 @@ pub enum Commands {
         #[arg(long)]
         input: Option<PathBuf>,
     },
+
+    /// Generate original grid-paper whiteboard SVG and raster scene assets from an approved script.
+    WhiteboardAssets {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long, default_value = "output/production/assets")]
+        output: PathBuf,
+    },
+    /// Animate whiteboard scene frames into an H.264 MP4 using local FFmpeg.
+    AnimateScenes {
+        #[arg(long)]
+        manifest: PathBuf,
+        #[arg(long, default_value = "output/production/scenes.mp4")]
+        output: PathBuf,
+    },
+
     /// Mark a candidate verified after an analyst reviews independent evidence.
     VerifyStory {
         #[arg(long)]
