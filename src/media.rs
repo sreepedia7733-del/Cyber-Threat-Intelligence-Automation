@@ -136,7 +136,7 @@ duration {:.3}
         .arg(&concat_path)
         .args([
             "-vf",
-            "fps=30,format=yuv420p",
+            "zoompan=z='min(zoom+0.00025,1.035)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=120:s=1280x720:fps=30,fade=t=in:st=0:d=0.35,format=yuv420p",
             "-c:v",
             "libx264",
             "-preset",
@@ -180,6 +180,16 @@ duration {:.3}
         stream_info.contains("h264") && stream_info.contains("1280") && stream_info.contains("720"),
         "rendered MP4 must contain a 1280x720 H.264 video stream; ffprobe reported: {stream_info}"
     );
+    let duration_probe = Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
+        .arg(output)
+        .output()
+        .context("inspect rendered video duration")?;
+    anyhow::ensure!(duration_probe.status.success(), "ffprobe could not inspect video duration");
+    let duration = String::from_utf8_lossy(&duration_probe.stdout).trim().parse::<f64>()
+        .context("ffprobe returned an invalid video duration")?;
+    let expected_minimum = manifest.scenes.len() as f64 * manifest.frames_per_scene_seconds as f64 * 0.90;
+    anyhow::ensure!(duration >= expected_minimum, "video duration {duration:.2}s is shorter than expected {expected_minimum:.2}s");
 
     Ok(output.to_path_buf())
 }
@@ -284,7 +294,19 @@ fn write_ppm_frame(path: &Path, scene: usize, title: &str) -> Result<()> {
 
     // Connected-node diagram in charcoal and blue. Its topology changes by scene
     // so consecutive scenes are not merely identical copies.
-    match scene % 4 {
+    let topic = title.to_ascii_lowercase();
+    let layout = if ["phish", "email", "credential", "social engineering"].iter().any(|k| topic.contains(k)) {
+        0
+    } else if ["ransom", "encrypt", "malware", "payload"].iter().any(|k| topic.contains(k)) {
+        1
+    } else if ["vulnerab", "exploit", "patch", "cve"].iter().any(|k| topic.contains(k)) {
+        2
+    } else if ["cloud", "identity", "account", "access", "network", "intrusion"].iter().any(|k| topic.contains(k)) {
+        3
+    } else {
+        scene % 4
+    };
+    match layout {
         0 => {
             line(&mut pixels, 420, 420, 640, 320, [55, 63, 72], 7);
             line(&mut pixels, 640, 320, 860, 420, [55, 63, 72], 7);
@@ -514,6 +536,22 @@ mod tests {
         let header = format!("P6\n{WIDTH} {HEIGHT}\n255\n");
         assert!(ppm.starts_with(header.as_bytes()));
         assert_eq!(ppm.len(), header.len() + WIDTH * HEIGHT * 3);
+    }
+
+    #[test]
+    fn topic_titles_select_distinct_visual_layouts() {
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("script.txt");
+        let out = dir.path().join("assets");
+        fs::write(&script, "Phishing email attack\nRansomware encryption\nCloud identity access").expect("script");
+        let manifest = generate_whiteboard_assets(&script, &out).expect("assets");
+        let data: SceneManifest = serde_json::from_slice(&fs::read(manifest).expect("manifest")).expect("json");
+        assert_eq!(data.scenes.len(), 3);
+        let first = fs::read(&data.scenes[0].frame).expect("first");
+        let second = fs::read(&data.scenes[1].frame).expect("second");
+        let third = fs::read(&data.scenes[2].frame).expect("third");
+        assert_ne!(first, second);
+        assert_ne!(second, third);
     }
 
     #[test]
