@@ -83,3 +83,29 @@ cargo run -- validate-config
 Target publication time: **06:00 Asia/Kolkata (IST)**, equivalent to **00:30 UTC**. Production scheduling remains disabled until later phases are implemented and tested.
 
 Never commit API keys, OAuth tokens, passwords or `.env` files. Prefer free/open-source components unless a paid service is explicitly approved.
+
+## Resumable video production stages
+
+The Rust CLI exposes one stage at a time. Every stage writes a JSON artifact and updates `output/production/YYYY-MM-DD/pipeline-state.json`. A stage can run only after its immediate prerequisite is marked completed. If a stage fails, its failure is persisted; completed stages are not automatically repeated.
+
+```bash
+cargo run -- pipeline-status --date 2026-12-19
+cargo run -- run-stage --date 2026-12-19 --stage structure --input approved-script.txt
+cargo run -- run-stage --date 2026-12-19 --stage storyboard
+cargo run -- run-stage --date 2026-12-19 --stage visual-assets
+cargo run -- run-stage --date 2026-12-19 --stage validate-visuals
+cargo run -- run-stage --date 2026-12-19 --stage animate-scenes
+cargo run -- run-stage --date 2026-12-19 --stage sync-narration --input narration.mp3
+cargo run -- run-stage --date 2026-12-19 --stage subtitles
+cargo run -- run-stage --date 2026-12-19 --stage transitions
+cargo run -- run-stage --date 2026-12-19 --stage assemble
+cargo run -- run-stage --date 2026-12-19 --stage end-card
+cargo run -- run-stage --date 2026-12-19 --stage quality-check
+cargo run -- run-stage --date 2026-12-19 --stage export
+```
+
+**Implementation boundary:** this first staged engine establishes persistent stage status, prerequisite enforcement, artifact checkpoints and restart visibility. It does not yet generate illustrations, animate scenes, mix audio or render an MP4. Those media operations must be implemented and validated as actual FFmpeg/asset-generation adapters before production can be called complete. The stage artifacts are orchestration records, not finished media.
+
+## Narration reference audio
+
+The user supplied an energetic Indian English female voice reference. It is intended as a style reference for future narration (clear diction, confident energy and natural emphasis), not as the narration track for every episode. The uploaded MP3 must be placed in the repository's local `assets/voice-reference/` folder by the project owner before a GitHub-hosted workflow can access it. Do not commit it until its redistribution rights are confirmed. The current source-only GitHub file editor cannot upload binary audio.
