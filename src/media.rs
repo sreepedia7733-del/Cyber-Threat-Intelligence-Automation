@@ -254,7 +254,7 @@ fn write_ppm_frame(path: &Path, scene: usize, title: &str) -> Result<()> {
         let line_text: String = chunk.iter().collect();
         draw_text(&mut pixels, 112, 190 + row * 48, &line_text, 4, [37, 44, 52]);
     }
-    draw_text(&mut pixels, 112, 600, &format!("CTIA  /  SCENE {scene:02}"), 2, [40, 120, 200]);
+    draw_text(&mut pixels, 112, 620, &format!("CTIA  /  SCENE {scene:02}"), 2, [40, 120, 200]);
 
     // Connected-node diagram in charcoal and blue. Its topology changes by scene
     // so consecutive scenes are not merely identical copies.
@@ -460,6 +460,22 @@ mod tests {
     #[test]
     fn svg_text_is_escaped() {
         assert_eq!(xml_escape("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
+    }
+
+    #[test]
+    fn ffmpeg_exports_a_probeable_h264_video_when_available() {
+        if Command::new("ffmpeg").arg("-version").output().is_err() {
+            return;
+        }
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("script.txt");
+        let assets = dir.path().join("assets");
+        let output = dir.path().join("render.mp4");
+        fs::write(&script, "Threat detection\nIncident response").expect("write script");
+        let manifest = generate_whiteboard_assets(&script, &assets).expect("generate assets");
+        let rendered = animate_whiteboard_scenes(&manifest, &output).expect("render MP4");
+        assert!(rendered.is_file());
+        assert!(fs::metadata(rendered).expect("MP4 metadata").len() > 1024);
     }
 
     #[test]
