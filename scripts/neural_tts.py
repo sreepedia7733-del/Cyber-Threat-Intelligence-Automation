@@ -42,7 +42,8 @@ def main() -> int:
 
     tts = TinyTTSOnnx.from_pretrained(model_dir)
     chunks: list[np.ndarray] = []
-    silence = np.zeros(int(tts.sample_rate * 0.35), dtype=np.float32)
+    sample_rate = 24_000
+    silence = np.zeros(int(sample_rate * 0.35), dtype=np.float32)
     paragraphs = [part.strip() for part in text.split("\n\n") if part.strip()]
     for index, paragraph in enumerate(paragraphs):
         audio = tts.synthesize(paragraph, voice=args.voice, speed=args.speed)
@@ -57,7 +58,7 @@ def main() -> int:
     tts.save_wav(combined, str(args.output))
     if not args.output.is_file() or args.output.stat().st_size <= 44:
         raise RuntimeError("TTS did not produce a valid WAV file")
-    print(f"Generated {args.output} at {tts.sample_rate} Hz")
+    print(f"Generated {args.output} at {sample_rate} Hz")
     return 0
 
 
