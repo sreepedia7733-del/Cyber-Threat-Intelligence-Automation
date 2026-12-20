@@ -126,6 +126,7 @@ Generate offline narration from an approved English narration script (requires e
 
 ```bash
 cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --voice en-in+f3 --speed 155 --pitch 55
+cargo run -- generate-subtitles --input approved-narration.txt --audio output/audio/narration.wav --output output/audio/subtitles.srt
 ```
 
 The default backend is eSpeak NG, a free offline speech engine. Its Indian-English female variant is a generic synthetic voice; it does not clone or reproduce the supplied reference recording. Paragraph pauses are added through SSML and a small word gap is used to make delivery less rushed. Speed and pitch remain adjustable, but this is a pacing improvement—not a natural voice-cloning upgrade. The recording remains a style guide only.
