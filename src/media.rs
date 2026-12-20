@@ -79,7 +79,11 @@ pub fn generate_whiteboard_assets(script: &Path, output: &Path) -> Result<PathBu
 }
 
 /// Animate generated whiteboard frames into an H.264 MP4 using local FFmpeg.
-pub fn animate_whiteboard_scenes(manifest_path: &Path, output: &Path) -> Result<PathBuf> {
+pub fn animate_whiteboard_scenes(
+    manifest_path: &Path,
+    output: &Path,
+    narration: Option<&Path>,
+) -> Result<PathBuf> {
     let raw = fs::read_to_string(manifest_path)
         .with_context(|| format!("read scene manifest {}", manifest_path.display()))?;
     let manifest: SceneManifest = serde_json::from_str(&raw).context("parse scene manifest")?;
@@ -89,6 +93,17 @@ pub fn animate_whiteboard_scenes(manifest_path: &Path, output: &Path) -> Result<
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;
     }
+
+    let narration_duration = if let Some(audio) = narration {
+        anyhow::ensure!(audio.is_file(), "narration audio file does not exist: {}", audio.display());
+        Some(probe_duration(audio)?)
+    } else {
+        None
+    };
+    let scene_seconds = narration_duration
+        .map(|duration| duration / manifest.scenes.len() as f64)
+        .unwrap_or(manifest.frames_per_scene_seconds as f64);
+    let scene_frames = (scene_seconds * 30.0).round().max(1.0) as u32;
 
     let concat_path = output.with_extension("concat.txt");
     let mut concat = String::new();
@@ -109,7 +124,7 @@ duration {:.3}
                 .to_string()
                 .replace('\\', "/")
                 .replace('\'', "'\\''"),
-            manifest.frames_per_scene_seconds
+            scene_seconds
         ));
     }
 
@@ -121,6 +136,14 @@ duration {:.3}
     ));
     fs::write(&concat_path, concat)?;
 
+    let silent_output = if narration.is_some() {
+        output.with_extension("silent.mp4")
+    } else {
+        output.to_path_buf()
+    };
+    let zoom_filter = format!(
+        "zoompan=z='min(zoom+0.00025,1.035)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={scene_frames}:s=1280x720:fps=30,fade=t=in:st=0:d=0.35,format=yuv420p"
+    );
     let result = Command::new("ffmpeg")
         .args([
             "-hide_banner",
@@ -136,7 +159,7 @@ duration {:.3}
         .arg(&concat_path)
         .args([
             "-vf",
-            "zoompan=z='min(zoom+0.00025,1.035)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=120:s=1280x720:fps=30,fade=t=in:st=0:d=0.35,format=yuv420p",
+            &zoom_filter,
             "-c:v",
             "libx264",
             "-preset",
@@ -144,7 +167,7 @@ duration {:.3}
             "-movflags",
             "+faststart",
         ])
-        .arg(output)
+        .arg(&silent_output)
         .output()
         .context("execute FFmpeg; install FFmpeg and ensure it is on PATH")?;
 
@@ -153,9 +176,25 @@ duration {:.3}
     }
 
     anyhow::ensure!(
-        output.is_file() && fs::metadata(output)?.len() > 1024,
+        silent_output.is_file() && fs::metadata(&silent_output)?.len() > 1024,
         "FFmpeg did not create a valid non-empty MP4"
     );
+
+    if let Some(audio) = narration {
+        let mux = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+            .arg(&silent_output)
+            .arg("-i")
+            .arg(audio)
+            .args(["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"])
+            .arg(output)
+            .output()
+            .context("mux narration audio into the whiteboard video")?;
+        if !mux.status.success() {
+            bail!("FFmpeg audio mux failed: {}", String::from_utf8_lossy(&mux.stderr));
+        }
+        fs::remove_file(&silent_output).context("remove temporary silent video")?;
+    }
 
     let probe = Command::new("ffprobe")
         .args([
@@ -164,7 +203,7 @@ duration {:.3}
             "-select_streams",
             "v:0",
             "-show_entries",
-            "stream=codec_name,width,height",
+            "stream=codec_type,codec_name,width,height",
             "-of",
             "csv=p=0",
         ])
@@ -177,21 +216,32 @@ duration {:.3}
     );
     let stream_info = String::from_utf8_lossy(&probe.stdout);
     anyhow::ensure!(
-        stream_info.contains("h264") && stream_info.contains("1280") && stream_info.contains("720"),
+        stream_info.contains("video") && stream_info.contains("h264") && stream_info.contains("1280") && stream_info.contains("720"),
         "rendered MP4 must contain a 1280x720 H.264 video stream; ffprobe reported: {stream_info}"
     );
-    let duration_probe = Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
-        .arg(output)
-        .output()
-        .context("inspect rendered video duration")?;
-    anyhow::ensure!(duration_probe.status.success(), "ffprobe could not inspect video duration");
-    let duration = String::from_utf8_lossy(&duration_probe.stdout).trim().parse::<f64>()
-        .context("ffprobe returned an invalid video duration")?;
-    let expected_minimum = manifest.scenes.len() as f64 * manifest.frames_per_scene_seconds as f64 * 0.90;
+    if narration.is_some() {
+        anyhow::ensure!(stream_info.contains("audio") && stream_info.contains("aac"), "narrated video must contain an AAC audio stream; ffprobe reported: {stream_info}");
+    }
+    let duration = probe_duration(output)?;
+    let expected_minimum = narration_duration.unwrap_or(
+        manifest.scenes.len() as f64 * manifest.frames_per_scene_seconds as f64
+    ) * 0.90;
     anyhow::ensure!(duration >= expected_minimum, "video duration {duration:.2}s is shorter than expected {expected_minimum:.2}s");
 
     Ok(output.to_path_buf())
+}
+
+fn probe_duration(path: &Path) -> Result<f64> {
+    let result = Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
+        .arg(path)
+        .output()
+        .context("execute ffprobe to inspect media duration")?;
+    anyhow::ensure!(result.status.success(), "ffprobe could not inspect {}", path.display());
+    let duration = String::from_utf8_lossy(&result.stdout).trim().parse::<f64>()
+        .context("ffprobe returned an invalid media duration")?;
+    anyhow::ensure!(duration.is_finite() && duration > 0.0, "invalid media duration");
+    Ok(duration)
 }
 
 fn ensure_ffmpeg() -> Result<()> {
@@ -570,7 +620,7 @@ mod tests {
         let output = dir.path().join("render.mp4");
         fs::write(&script, "Threat detection\nIncident response").expect("write script");
         let manifest = generate_whiteboard_assets(&script, &assets).expect("generate assets");
-        let rendered = animate_whiteboard_scenes(&manifest, &output).expect("render MP4");
+        let rendered = animate_whiteboard_scenes(&manifest, &output, None).expect("render MP4");
         assert!(rendered.is_file());
         assert!(fs::metadata(rendered).expect("MP4 metadata").len() > 1024);
     }
