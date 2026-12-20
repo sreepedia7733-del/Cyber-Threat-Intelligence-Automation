@@ -338,7 +338,6 @@ fn write_ppm_frame(path: &Path, scene: usize, title: &str) -> Result<()> {
     Ok(())
 }
 
-
 fn draw_text(p: &mut [u8], x: usize, y: usize, text: &str, scale: usize, color: [u8; 3]) {
     let mut cursor = x;
     for ch in text.chars() {
