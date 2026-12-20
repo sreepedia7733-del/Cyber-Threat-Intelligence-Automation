@@ -83,8 +83,8 @@ fn main() -> Result<()> {
             let manifest = media::generate_whiteboard_assets(&input, &output)?;
             println!("Whiteboard assets created: {}", manifest.display());
         }
-        Commands::AnimateScenes { manifest, output } => {
-            let video = media::animate_whiteboard_scenes(&manifest, &output)?;
+        Commands::AnimateScenes { manifest, output, audio } => {
+            let video = media::animate_whiteboard_scenes(&manifest, &output, audio.as_deref())?;
             println!("Animated scene video created: {}", video.display());
         }
 
