@@ -69,18 +69,33 @@ pub enum Commands {
         #[arg(long)]
         audio: Option<PathBuf>,
     },
-    /// Generate offline narration WAV from an approved English narration script.
+    /// Generate local neural Indian-English narration (or use eSpeak NG as fallback).
     Narrate {
         #[arg(long)]
         input: PathBuf,
         #[arg(long, default_value = "output/audio/narration.wav")]
         output: PathBuf,
-        #[arg(long, default_value = "en-in+f3")]
+        /// TTS engine: neural (recommended) or espeak-ng (fallback).
+        #[arg(long, default_value = "neural")]
+        engine: String,
+        /// Voice: female or male for neural; eSpeak voice ID for espeak-ng.
+        #[arg(long, default_value = "female")]
         voice: String,
+        /// eSpeak NG speed in words per minute.
         #[arg(long, default_value_t = 155)]
         speed: u16,
+        /// eSpeak NG pitch from 0 to 99.
         #[arg(long, default_value_t = 55)]
         pitch: u8,
+        /// Neural TTS speaking rate multiplier.
+        #[arg(long, default_value_t = 1.0)]
+        neural_speed: f32,
+        /// Hugging Face model ID; cached after first download.
+        #[arg(long, default_value = "sulabhkatiyar/indic-tiny-tts-english")]
+        model_id: String,
+        /// Python neural TTS adapter script.
+        #[arg(long, default_value = "scripts/neural_tts.py")]
+        tts_script: PathBuf,
     },
     /// Generate English SRT captions with timings estimated against the narration duration.
     GenerateSubtitles {
