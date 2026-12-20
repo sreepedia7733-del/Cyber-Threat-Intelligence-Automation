@@ -1,6 +1,6 @@
 mod cli;
 mod config;
-mod research;
+mod research;\nmod pipeline;
 
 use anyhow::{Context, Result};
 use chrono::{NaiveDate, Utc};
@@ -66,7 +66,7 @@ fn main() -> Result<()> {
             println!("Research report written to {}", output_path.display());
             println!("Discovered stories remain pending review until an analyst verifies them.");
         }
-        Commands::VerifyStory {
+        Commands::PipelineStatus { date, root } => {\n            pipeline::status(&root, &date)?;\n        }\n        Commands::RunStage { date, stage, root, input } => {\n            let artifact = pipeline::run_stage(&root, &date, &stage, input.as_deref())?;\n            println!("Stage completed: {}", artifact.display());\n        }\n        Commands::VerifyStory {
             report,
             story_id,
             primary_evidence_url,
