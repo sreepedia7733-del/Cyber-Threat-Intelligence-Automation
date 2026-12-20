@@ -158,11 +158,23 @@ duration {:.3}
     );
 
     let probe = Command::new("ffprobe")
-        .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0"])
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=codec_name,width,height",
+            "-of",
+            "csv=p=0",
+        ])
         .arg(output)
         .output()
         .context("execute ffprobe to validate the rendered video")?;
-    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect the rendered MP4");
+    anyhow::ensure!(
+        probe.status.success(),
+        "ffprobe could not inspect the rendered MP4"
+    );
     let stream_info = String::from_utf8_lossy(&probe.stdout);
     anyhow::ensure!(
         stream_info.contains("h264") && stream_info.contains("1280") && stream_info.contains("720"),
@@ -252,9 +264,23 @@ fn write_ppm_frame(path: &Path, scene: usize, title: &str) -> Result<()> {
     let title_chars: Vec<char> = title.chars().map(|c| c.to_ascii_uppercase()).collect();
     for (row, chunk) in title_chars.chunks(44).take(2).enumerate() {
         let line_text: String = chunk.iter().collect();
-        draw_text(&mut pixels, 112, 190 + row * 48, &line_text, 4, [37, 44, 52]);
+        draw_text(
+            &mut pixels,
+            112,
+            190 + row * 48,
+            &line_text,
+            4,
+            [37, 44, 52],
+        );
     }
-    draw_text(&mut pixels, 112, 620, &format!("CTIA  /  SCENE {scene:02}"), 2, [40, 120, 200]);
+    draw_text(
+        &mut pixels,
+        112,
+        620,
+        &format!("CTIA  /  SCENE {scene:02}"),
+        2,
+        [40, 120, 200],
+    );
 
     // Connected-node diagram in charcoal and blue. Its topology changes by scene
     // so consecutive scenes are not merely identical copies.
@@ -316,43 +342,76 @@ fn write_ppm_frame(path: &Path, scene: usize, title: &str) -> Result<()> {
 fn draw_text(p: &mut [u8], x: usize, y: usize, text: &str, scale: usize, color: [u8; 3]) {
     let mut cursor = x;
     for ch in text.chars() {
-        if ch == ' ' { cursor += 4 * scale; continue; }
+        if ch == ' ' {
+            cursor += 4 * scale;
+            continue;
+        }
         let rows = glyph(ch);
         for (row, bits) in rows.iter().enumerate() {
             for col in 0..5 {
                 if bits & (1 << (4 - col)) != 0 {
-                    rect(p, cursor + col * scale, y + row * scale, scale, scale, color);
+                    rect(
+                        p,
+                        cursor + col * scale,
+                        y + row * scale,
+                        scale,
+                        scale,
+                        color,
+                    );
                 }
             }
         }
         cursor += 6 * scale;
-        if cursor + 5 * scale >= WIDTH { break; }
+        if cursor + 5 * scale >= WIDTH {
+            break;
+        }
     }
 }
 
 fn glyph(ch: char) -> [u8; 7] {
     match ch {
-        'A' => [14,17,17,31,17,17,17], 'B' => [30,17,17,30,17,17,30],
-        'C' => [14,17,16,16,16,17,14], 'D' => [30,17,17,17,17,17,30],
-        'E' => [31,16,16,30,16,16,31], 'F' => [31,16,16,30,16,16,16],
-        'G' => [14,17,16,23,17,17,15], 'H' => [17,17,17,31,17,17,17],
-        'I' => [14,4,4,4,4,4,14], 'J' => [7,2,2,2,18,18,12],
-        'K' => [17,18,20,24,20,18,17], 'L' => [16,16,16,16,16,16,31],
-        'M' => [17,27,21,21,17,17,17], 'N' => [17,25,21,19,17,17,17],
-        'O' => [14,17,17,17,17,17,14], 'P' => [30,17,17,30,16,16,16],
-        'Q' => [14,17,17,17,21,18,13], 'R' => [30,17,17,30,20,18,17],
-        'S' => [15,16,16,14,1,1,30], 'T' => [31,4,4,4,4,4,4],
-        'U' => [17,17,17,17,17,17,14], 'V' => [17,17,17,17,17,10,4],
-        'W' => [17,17,17,21,21,21,10], 'X' => [17,17,10,4,10,17,17],
-        'Y' => [17,17,10,4,4,4,4], 'Z' => [31,1,2,4,8,16,31],
-        '0' => [14,17,19,21,25,17,14], '1' => [4,12,4,4,4,4,14],
-        '2' => [14,17,1,2,4,8,31], '3' => [30,1,1,14,1,1,30],
-        '4' => [2,6,10,18,31,2,2], '5' => [31,16,16,30,1,1,30],
-        '6' => [14,16,16,30,17,17,14], '7' => [31,1,2,4,8,8,8],
-        '8' => [14,17,17,14,17,17,14], '9' => [14,17,17,15,1,1,14],
-        ':' => [0,4,4,0,4,4,0], '.' => [0,0,0,0,0,6,6],
-        '-' => [0,0,0,31,0,0,0], '/' => [1,2,2,4,8,8,16],
-        '?' => [14,17,1,2,4,0,4], _ => [0,0,0,0,0,0,0],
+        'A' => [14, 17, 17, 31, 17, 17, 17],
+        'B' => [30, 17, 17, 30, 17, 17, 30],
+        'C' => [14, 17, 16, 16, 16, 17, 14],
+        'D' => [30, 17, 17, 17, 17, 17, 30],
+        'E' => [31, 16, 16, 30, 16, 16, 31],
+        'F' => [31, 16, 16, 30, 16, 16, 16],
+        'G' => [14, 17, 16, 23, 17, 17, 15],
+        'H' => [17, 17, 17, 31, 17, 17, 17],
+        'I' => [14, 4, 4, 4, 4, 4, 14],
+        'J' => [7, 2, 2, 2, 18, 18, 12],
+        'K' => [17, 18, 20, 24, 20, 18, 17],
+        'L' => [16, 16, 16, 16, 16, 16, 31],
+        'M' => [17, 27, 21, 21, 17, 17, 17],
+        'N' => [17, 25, 21, 19, 17, 17, 17],
+        'O' => [14, 17, 17, 17, 17, 17, 14],
+        'P' => [30, 17, 17, 30, 16, 16, 16],
+        'Q' => [14, 17, 17, 17, 21, 18, 13],
+        'R' => [30, 17, 17, 30, 20, 18, 17],
+        'S' => [15, 16, 16, 14, 1, 1, 30],
+        'T' => [31, 4, 4, 4, 4, 4, 4],
+        'U' => [17, 17, 17, 17, 17, 17, 14],
+        'V' => [17, 17, 17, 17, 17, 10, 4],
+        'W' => [17, 17, 17, 21, 21, 21, 10],
+        'X' => [17, 17, 10, 4, 10, 17, 17],
+        'Y' => [17, 17, 10, 4, 4, 4, 4],
+        'Z' => [31, 1, 2, 4, 8, 16, 31],
+        '0' => [14, 17, 19, 21, 25, 17, 14],
+        '1' => [4, 12, 4, 4, 4, 4, 14],
+        '2' => [14, 17, 1, 2, 4, 8, 31],
+        '3' => [30, 1, 1, 14, 1, 1, 30],
+        '4' => [2, 6, 10, 18, 31, 2, 2],
+        '5' => [31, 16, 16, 30, 1, 1, 30],
+        '6' => [14, 16, 16, 30, 17, 17, 14],
+        '7' => [31, 1, 2, 4, 8, 8, 8],
+        '8' => [14, 17, 17, 14, 17, 17, 14],
+        '9' => [14, 17, 17, 15, 1, 1, 14],
+        ':' => [0, 4, 4, 0, 4, 4, 0],
+        '.' => [0, 0, 0, 0, 0, 6, 6],
+        '-' => [0, 0, 0, 31, 0, 0, 0],
+        '/' => [1, 2, 2, 4, 8, 8, 16],
+        '?' => [14, 17, 1, 2, 4, 0, 4],
+        _ => [0, 0, 0, 0, 0, 0, 0],
     }
 }
 
@@ -441,12 +500,13 @@ mod tests {
         let dir = tempdir().expect("temporary directory");
         let script = dir.path().join("script.txt");
         let output = dir.path().join("assets");
-        fs::write(&script, "Phishing incident analysis\nRansomware response").expect("write script");
+        fs::write(&script, "Phishing incident analysis\nRansomware response")
+            .expect("write script");
 
         let manifest_path = generate_whiteboard_assets(&script, &output).expect("generate assets");
-        let manifest: SceneManifest = serde_json::from_slice(
-            &fs::read(&manifest_path).expect("read manifest")
-        ).expect("parse manifest");
+        let manifest: SceneManifest =
+            serde_json::from_slice(&fs::read(&manifest_path).expect("read manifest"))
+                .expect("parse manifest");
         assert_eq!(manifest.scenes.len(), 2);
 
         let svg = fs::read_to_string(&manifest.scenes[0].svg).expect("read SVG");
