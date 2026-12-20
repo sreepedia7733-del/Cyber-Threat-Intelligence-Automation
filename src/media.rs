@@ -464,6 +464,89 @@ pub fn append_end_card(video: &Path, output: &Path) -> Result<PathBuf> {
     Ok(output.to_path_buf())
 }
 
+/// Run final technical checks on the exported video and its subtitle source.
+pub fn quality_check_final_video(video: &Path, subtitles: &Path) -> Result<serde_json::Value> {
+    anyhow::ensure!(video.is_file(), "final video does not exist: {}", video.display());
+    anyhow::ensure!(subtitles.is_file(), "subtitle file does not exist: {}", subtitles.display());
+    let file_size = fs::metadata(video)?.len();
+    anyhow::ensure!(file_size > 1024, "final video is unexpectedly small ({file_size} bytes)");
+    let srt = fs::read_to_string(subtitles).context("read subtitle file for final QC")?;
+    let cues = srt
+        .split("\n\n")
+        .filter(|block| block.contains(" --> "))
+        .collect::<Vec<_>>();
+    anyhow::ensure!(!cues.is_empty(), "subtitle file contains no timed cues");
+
+    let probe = Command::new("ffprobe")
+        .args([
+            "-v", "error", "-show_entries",
+            "format=duration:stream=codec_type,codec_name,width,height,duration,sample_rate,channels",
+            "-of", "json",
+        ])
+        .arg(video)
+        .output()
+        .context("run ffprobe for final video quality check")?;
+    anyhow::ensure!(probe.status.success(), "ffprobe failed on final video");
+    let metadata: serde_json::Value = serde_json::from_slice(&probe.stdout)
+        .context("parse ffprobe JSON for final video")?;
+    let duration = metadata["format"]["duration"]
+        .as_str()
+        .and_then(|value| value.parse::<f64>().ok())
+        .or_else(|| metadata["format"]["duration"].as_f64())
+        .context("ffprobe did not return a valid video duration")?;
+    anyhow::ensure!(duration >= 1.0, "final video duration is too short: {duration:.2}s");
+
+    let streams = metadata["streams"]
+        .as_array()
+        .context("ffprobe did not return stream metadata")?;
+    let video_stream = streams.iter()
+        .find(|stream| stream["codec_type"] == "video")
+        .context("final export has no video stream")?;
+    let audio_stream = streams.iter()
+        .find(|stream| stream["codec_type"] == "audio")
+        .context("final export has no audio stream")?;
+    anyhow::ensure!(video_stream["codec_name"] == "h264", "final video codec must be H.264");
+    anyhow::ensure!(video_stream["width"] == WIDTH && video_stream["height"] == HEIGHT,
+        "final video must be 1280x720");
+    anyhow::ensure!(audio_stream["codec_name"] == "aac", "final audio codec must be AAC");
+
+    let last_subtitle_end = cues.iter().filter_map(|cue| {
+        let timing = cue.lines().find(|line| line.contains(" --> "))?;
+        let end = timing.split(" --> ").nth(1)?.split_whitespace().next()?;
+        let parts = end.split([':', ',']).collect::<Vec<_>>();
+        if parts.len() != 4 { return None; }
+        let hours = parts[0].parse::<f64>().ok()?;
+        let minutes = parts[1].parse::<f64>().ok()?;
+        let seconds = parts[2].parse::<f64>().ok()?;
+        let millis = parts[3].parse::<f64>().ok()?;
+        Some(hours * 3600.0 + minutes * 60.0 + seconds + millis / 1000.0)
+    }).fold(0.0_f64, f64::max);
+    anyhow::ensure!(last_subtitle_end > 0.0, "subtitle timing could not be parsed");
+    anyhow::ensure!(last_subtitle_end <= duration + 0.5,
+        "subtitle cues extend beyond the final video ({last_subtitle_end:.2}s > {duration:.2}s)");
+
+    Ok(serde_json::json!({
+        "status": "passed",
+        "video": video,
+        "subtitles": subtitles,
+        "file_size_bytes": file_size,
+        "duration_seconds": duration,
+        "resolution": format!("{}x{}", WIDTH, HEIGHT),
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "subtitle_cue_count": cues.len(),
+        "last_subtitle_end_seconds": last_subtitle_end,
+        "checks": [
+            "video file exists and is non-empty",
+            "H.264 video stream present",
+            "1280x720 output resolution",
+            "AAC audio stream present",
+            "subtitle file contains timed cues",
+            "subtitle timing does not exceed video duration"
+        ]
+    }))
+}
+
 fn probe_duration(path: &Path) -> Result<f64> {
     let result = Command::new("ffprobe")
         .args([
