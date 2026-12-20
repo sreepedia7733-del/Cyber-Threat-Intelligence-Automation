@@ -3,11 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
-#[command(
-    name = "cyber-intel",
-    version,
-    about = "Cyber Threat Intelligence Automation"
-)]
+#[command(name = "cyber-intel", version, about = "Cyber Threat Intelligence Automation")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,
@@ -34,7 +30,25 @@ pub enum Commands {
         #[arg(long, default_value = "output/research")]
         output: PathBuf,
     },
-    /// Show production stage status for a reporting date.\n    PipelineStatus {\n        #[arg(long)]\n        date: String,\n        #[arg(long, default_value = "output/production")]\n        root: PathBuf,\n    },\n    /// Run one resumable production stage after its prerequisite has completed.\n    RunStage {\n        #[arg(long)]\n        date: String,\n        #[arg(long)]\n        stage: String,\n        #[arg(long, default_value = "output/production")]\n        root: PathBuf,\n        #[arg(long)]\n        input: Option<PathBuf>,\n    },\n    /// Mark a candidate verified after an analyst reviews independent evidence.
+    /// Show production stage status for a reporting date.
+    PipelineStatus {
+        #[arg(long)]
+        date: String,
+        #[arg(long, default_value = "output/production")]
+        root: PathBuf,
+    },
+    /// Run one resumable production stage after its prerequisite has completed.
+    RunStage {
+        #[arg(long)]
+        date: String,
+        #[arg(long)]
+        stage: String,
+        #[arg(long, default_value = "output/production")]
+        root: PathBuf,
+        #[arg(long)]
+        input: Option<PathBuf>,
+    },
+    /// Mark a candidate verified after an analyst reviews independent evidence.
     VerifyStory {
         #[arg(long)]
         report: PathBuf,
