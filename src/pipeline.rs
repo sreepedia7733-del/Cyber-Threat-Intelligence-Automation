@@ -179,18 +179,26 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
             .context("could not locate production date directory")?;
         let sync_path = date_dir.join("sync-narration").join("sync-narration.json");
         let subtitle_path = date_dir.join("subtitles").join("subtitles.json");
-        let sync: serde_json::Value = serde_json::from_slice(
-            &fs::read(&sync_path)
-                .with_context(|| format!("read synchronized narration artifact {}", sync_path.display()))?,
-        )?;
+        let sync: serde_json::Value =
+            serde_json::from_slice(&fs::read(&sync_path).with_context(|| {
+                format!(
+                    "read synchronized narration artifact {}",
+                    sync_path.display()
+                )
+            })?)?;
         let subtitles: serde_json::Value = serde_json::from_slice(
             &fs::read(&subtitle_path)
                 .with_context(|| format!("read subtitle artifact {}", subtitle_path.display()))?,
         )?;
-        let video = sync["video"].as_str().context("sync-narration artifact has no video path")?;
-        let srt = subtitles["subtitle_file"].as_str().context("subtitle artifact has no SRT path")?;
+        let video = sync["video"]
+            .as_str()
+            .context("sync-narration artifact has no video path")?;
+        let srt = subtitles["subtitle_file"]
+            .as_str()
+            .context("subtitle artifact has no SRT path")?;
         let assembled = output.with_extension("mp4");
-        let rendered = media::assemble_captioned_video(Path::new(video), Path::new(srt), &assembled)?;
+        let rendered =
+            media::assemble_captioned_video(Path::new(video), Path::new(srt), &assembled)?;
         let record = serde_json::json!({
             "stage": stage,
             "created_at": Utc::now(),
@@ -237,13 +245,11 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
             .parent()
             .and_then(Path::parent)
             .context("could not locate production date directory")?;
-        let visual_record = date_dir
-            .join("visual-assets")
-            .join("visual-assets.json");
-        let record: serde_json::Value = serde_json::from_slice(
-            &fs::read(&visual_record)
-                .with_context(|| format!("read visual asset artifact {}", visual_record.display()))?,
-        )?;
+        let visual_record = date_dir.join("visual-assets").join("visual-assets.json");
+        let record: serde_json::Value =
+            serde_json::from_slice(&fs::read(&visual_record).with_context(|| {
+                format!("read visual asset artifact {}", visual_record.display())
+            })?)?;
         let manifest = record["manifest"]
             .as_str()
             .context("visual-assets artifact has no scene manifest path")?;

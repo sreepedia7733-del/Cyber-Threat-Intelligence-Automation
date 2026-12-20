@@ -69,17 +69,17 @@ pub enum Commands {
         #[arg(long)]
         audio: Option<PathBuf>,
     },
-    /// Generate local neural Indian-English narration (or use eSpeak NG as fallback).
+    /// Generate narration via the hosted Google Gemini TTS API (or use eSpeak NG as an offline fallback).
     Narrate {
         #[arg(long)]
         input: PathBuf,
         #[arg(long, default_value = "output/audio/narration.wav")]
         output: PathBuf,
-        /// TTS engine: neural (recommended) or espeak-ng (fallback).
-        #[arg(long, default_value = "neural")]
+        /// TTS engine: gemini (recommended, requires GEMINI_API_KEY) or espeak-ng (offline fallback).
+        #[arg(long, default_value = "gemini")]
         engine: String,
-        /// Voice: female or male for neural; eSpeak voice ID for espeak-ng.
-        #[arg(long, default_value = "female")]
+        /// Voice: Gemini prebuilt voice name (e.g. Kore, Puck) for gemini; eSpeak voice ID for espeak-ng.
+        #[arg(long, default_value = "Kore")]
         voice: String,
         /// eSpeak NG speed in words per minute.
         #[arg(long, default_value_t = 155)]
@@ -87,15 +87,9 @@ pub enum Commands {
         /// eSpeak NG pitch from 0 to 99.
         #[arg(long, default_value_t = 55)]
         pitch: u8,
-        /// Neural TTS speaking rate multiplier.
-        #[arg(long, default_value_t = 1.0)]
-        neural_speed: f32,
-        /// Hugging Face model ID; cached after first download.
-        #[arg(long, default_value = "sulabhkatiyar/indic-tiny-tts-english")]
+        /// Gemini TTS model ID.
+        #[arg(long, default_value = "gemini-2.5-flash-preview-tts")]
         model_id: String,
-        /// Python neural TTS adapter script.
-        #[arg(long, default_value = "scripts/neural_tts.py")]
-        tts_script: PathBuf,
     },
     /// Generate English SRT captions with timings estimated against the narration duration.
     GenerateSubtitles {

@@ -82,7 +82,7 @@ cargo run -- validate-config
 
 Target publication time: **06:00 Asia/Kolkata (IST)**, equivalent to **00:30 UTC**. Production scheduling remains disabled until later phases are implemented and tested.
 
-Never commit API keys, OAuth tokens, passwords or `.env` files. Prefer free/open-source components unless a paid service is explicitly approved.
+Never commit API keys, OAuth tokens, passwords or `.env` files. Prefer free/open-source components unless a paid service is explicitly approved; the Google Gemini TTS narration backend is one such explicitly approved paid, hosted service, configured solely via the `GEMINI_API_KEY` environment variable.
 
 ## Resumable video production stages
 
@@ -95,7 +95,7 @@ cargo run -- run-stage --date 2026-12-19 --stage storyboard
 cargo run -- run-stage --date 2026-12-19 --stage visual-assets --input approved-script.txt
 cargo run -- run-stage --date 2026-12-19 --stage validate-visuals --input output/production/2026-12-19/visual-assets/assets/scene-manifest.json
 cargo run -- run-stage --date 2026-12-19 --stage animate-scenes --input output/production/2026-12-19/visual-assets/assets/scene-manifest.json
-cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --engine neural --voice female
+cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --engine gemini --voice Kore
 cargo run -- run-stage --date 2026-12-19 --stage sync-narration --input output/audio/narration.wav
 cargo run -- run-stage --date 2026-12-19 --stage subtitles
 cargo run -- run-stage --date 2026-12-19 --stage transitions
@@ -122,15 +122,15 @@ Generate original whiteboard assets from an approved script. Each non-empty line
 cargo run -- whiteboard-assets --input approved-script.txt --output output/production/assets
 ```
 
-Generate human-sounding Indian-English narration from an approved English script. Install the optional local ONNX TTS dependencies once:
+Generate narration from an approved English script using the hosted Google Gemini TTS API. Export an API key first:
 
 ```bash
-python3 -m pip install -r requirements-tts.txt
-cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --engine neural --voice female --neural-speed 1.0
+export GEMINI_API_KEY="your-key-here"   # never commit this; keep it out of source control
+cargo run -- narrate --input approved-narration.txt --output output/audio/narration.wav --engine gemini --voice Kore
 cargo run -- generate-subtitles --input approved-narration.txt --audio output/audio/narration.wav --output output/audio/subtitles.srt
 ```
 
-The default neural backend uses the open Indian-English female voice from **Indic Tiny TTS** (22.5M parameters, CC-BY-4.0). It runs locally on CPU through ONNX Runtime; the model is downloaded from Hugging Face on first use and cached for later offline synthesis. It does not call a hosted inference API and does not clone the supplied recording. The Rust CLI orchestrates the process; `scripts/neural_tts.py` is a thin adapter to the model. Paragraph breaks become short natural pauses. Use `--voice male` to select the male voice, or `--engine espeak-ng --voice en-in+f3 --speed 155 --pitch 55` for the smaller legacy fallback. Model card and licence: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english. The generated voice is synthetic, even though it should sound substantially more natural than eSpeak NG; review a sample before using it in a published episode.
+The default `gemini` engine calls the Gemini TTS API (`gemini-2.5-flash-preview-tts` by default, configurable with `--model-id`) directly over HTTPS from the Rust CLI and requires network access and a billed `GEMINI_API_KEY`. The API returns raw PCM audio, which the CLI wraps into a standard WAV file. Choose any Gemini prebuilt voice name with `--voice` (for example `Kore` or `Puck`); see Google's Gemini API documentation for the full voice list. Use `--engine espeak-ng --voice en-in+f3 --speed 155 --pitch 55` for a fully offline, no-API-key fallback.
 
 Subtitle cues are wrapped for readability and timed proportionally to the measured WAV duration using each cue's word count. This is deterministic and keeps the final cue inside the audio, but it is not forced alignment; exact word-level timing still needs a dedicated offline aligner.
 

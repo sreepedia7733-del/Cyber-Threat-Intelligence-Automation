@@ -11,26 +11,46 @@ pub fn generate_subtitles(script: &Path, audio: &Path, output: &Path) -> Result<
     let source = fs::read_to_string(script)
         .with_context(|| format!("read approved narration script {}", script.display()))?;
     anyhow::ensure!(!source.trim().is_empty(), "narration script is empty");
-    anyhow::ensure!(audio.is_file(), "narration audio does not exist: {}", audio.display());
+    anyhow::ensure!(
+        audio.is_file(),
+        "narration audio does not exist: {}",
+        audio.display()
+    );
 
     let probe = Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
         .arg(audio)
         .output()
         .context("run ffprobe to measure narration duration")?;
-    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect narration audio");
+    anyhow::ensure!(
+        probe.status.success(),
+        "ffprobe could not inspect narration audio"
+    );
     let duration: f64 = String::from_utf8_lossy(&probe.stdout)
         .trim()
         .parse()
         .context("ffprobe returned an invalid audio duration")?;
-    anyhow::ensure!(duration.is_finite() && duration > 0.0, "narration duration must be positive");
+    anyhow::ensure!(
+        duration.is_finite() && duration > 0.0,
+        "narration duration must be positive"
+    );
 
     let sentences = split_sentences(source.trim());
     let mut cues = Vec::new();
     for sentence in sentences {
         cues.extend(wrap_sentence(&sentence, 84));
     }
-    anyhow::ensure!(!cues.is_empty(), "narration script produced no subtitle cues");
+    anyhow::ensure!(
+        !cues.is_empty(),
+        "narration script produced no subtitle cues"
+    );
 
     let total_words: usize = cues.iter().map(|cue| cue.split_whitespace().count()).sum();
     let mut elapsed = 0.0f64;
@@ -111,10 +131,14 @@ fn timestamp(seconds: f64) -> String {
 fn validate_srt(path: &Path, audio_duration: f64) -> Result<()> {
     let content = fs::read_to_string(path)?;
     anyhow::ensure!(content.contains(" --> "), "SRT contains no timestamp cues");
-    let cue_count = content.lines().filter(|line| line.contains(" --> ")).count();
+    let cue_count = content
+        .lines()
+        .filter(|line| line.contains(" --> "))
+        .count();
     anyhow::ensure!(cue_count > 0, "SRT contains no cues");
     anyhow::ensure!(!content.trim_end().is_empty(), "SRT is empty");
-    let last_timestamp = content.lines()
+    let last_timestamp = content
+        .lines()
         .filter_map(|line| line.split_once(" --> ").map(|(_, end)| end))
         .next_back()
         .context("SRT has no end timestamp")?;
@@ -124,7 +148,10 @@ fn validate_srt(path: &Path, audio_duration: f64) -> Result<()> {
         + parts[1].parse::<f64>()? * 60.0
         + parts[2].parse::<f64>()?
         + parts[3].parse::<f64>()? / 1000.0;
-    anyhow::ensure!(end <= audio_duration + 0.02, "subtitle timing exceeds narration duration");
+    anyhow::ensure!(
+        end <= audio_duration + 0.02,
+        "subtitle timing exceeds narration duration"
+    );
     Ok(())
 }
 
@@ -143,7 +170,10 @@ mod tests {
 
     #[test]
     fn splits_sentences_and_formats_timestamps() {
-        assert_eq!(split_sentences("First event. Second event!"), vec!["First event.", "Second event!"]);
+        assert_eq!(
+            split_sentences("First event. Second event!"),
+            vec!["First event.", "Second event!"]
+        );
         assert_eq!(timestamp(3661.234), "01:01:01,234");
     }
 
@@ -158,10 +188,27 @@ mod tests {
         let script = dir.path().join("script.txt");
         let audio = dir.path().join("audio.wav");
         let output = dir.path().join("captions.srt");
-        fs::write(&script, "First incident update. Analysts reviewed the evidence and confirmed the impact.").expect("script");
+        fs::write(
+            &script,
+            "First incident update. Analysts reviewed the evidence and confirmed the impact.",
+        )
+        .expect("script");
         let result = Command::new("ffmpeg")
-            .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-c:a", "pcm_s16le"])
-            .arg(&audio).output().expect("create WAV");
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=3",
+                "-c:a",
+                "pcm_s16le",
+            ])
+            .arg(&audio)
+            .output()
+            .expect("create WAV");
         assert!(result.status.success());
         generate_subtitles(&script, &audio, &output).expect("generate SRT");
         let content = fs::read_to_string(output).expect("read SRT");

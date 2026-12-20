@@ -85,11 +85,24 @@ pub fn validate_whiteboard_assets(manifest_path: &Path) -> Result<()> {
     validate_manifest(&manifest)?;
     let header = format!("P6\n{WIDTH} {HEIGHT}\n255\n");
     for scene in &manifest.scenes {
-        let svg = fs::read_to_string(&scene.svg).with_context(|| format!("read SVG {}", scene.svg))?;
-        anyhow::ensure!(svg.contains("<svg") && svg.contains(&xml_escape(&scene.title)), "SVG validation failed for scene {}", scene.index);
+        let svg =
+            fs::read_to_string(&scene.svg).with_context(|| format!("read SVG {}", scene.svg))?;
+        anyhow::ensure!(
+            svg.contains("<svg") && svg.contains(&xml_escape(&scene.title)),
+            "SVG validation failed for scene {}",
+            scene.index
+        );
         let ppm = fs::read(&scene.frame).with_context(|| format!("read PPM {}", scene.frame))?;
-        anyhow::ensure!(ppm.starts_with(header.as_bytes()), "PPM header invalid for scene {}", scene.index);
-        anyhow::ensure!(ppm.len() == header.len() + WIDTH * HEIGHT * 3, "PPM pixel payload size invalid for scene {}", scene.index);
+        anyhow::ensure!(
+            ppm.starts_with(header.as_bytes()),
+            "PPM header invalid for scene {}",
+            scene.index
+        );
+        anyhow::ensure!(
+            ppm.len() == header.len() + WIDTH * HEIGHT * 3,
+            "PPM pixel payload size invalid for scene {}",
+            scene.index
+        );
     }
     Ok(())
 }
@@ -138,7 +151,11 @@ pub fn animate_whiteboard_scenes(
             "file '{}'
 duration {:.3}
 ",
-            frame.display().to_string().replace('\\', "/").replace('\'', "'\\''"),
+            frame
+                .display()
+                .to_string()
+                .replace('\\', "/")
+                .replace('\'', "'\\''"),
             scene_seconds
         ));
     }
@@ -159,9 +176,28 @@ duration {:.3}
         "zoompan=z='min(zoom+0.00025,1.035)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={scene_frames}:s=1280x720:fps=30,fade=t=in:st=0:d=0.35,format=yuv420p"
     );
     let render = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i"])
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+        ])
         .arg(&concat_path)
-        .args(["-vf", &zoom_filter, "-c:v", "libx264", "-preset", "medium", "-movflags", "+faststart"])
+        .args([
+            "-vf",
+            &zoom_filter,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-movflags",
+            "+faststart",
+        ])
         .arg(&silent_output)
         .output()
         .context("execute FFmpeg; install FFmpeg and ensure it is on PATH")?;
@@ -180,27 +216,48 @@ duration {:.3}
             .arg("-i")
             .arg(audio)
             .args([
-                "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-                "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "-movflags",
+                "+faststart",
             ])
             .arg(output)
             .output()
             .context("mux narration audio into the whiteboard video")?;
         if !mux.status.success() {
-            bail!("FFmpeg audio mux failed: {}", String::from_utf8_lossy(&mux.stderr));
+            bail!(
+                "FFmpeg audio mux failed: {}",
+                String::from_utf8_lossy(&mux.stderr)
+            );
         }
         fs::remove_file(&silent_output).context("remove temporary silent video")?;
     }
 
     let probe = Command::new("ffprobe")
         .args([
-            "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height",
-            "-of", "csv=p=0",
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,codec_name,width,height",
+            "-of",
+            "csv=p=0",
         ])
         .arg(output)
         .output()
         .context("execute ffprobe to validate the rendered video")?;
-    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect the rendered MP4");
+    anyhow::ensure!(
+        probe.status.success(),
+        "ffprobe could not inspect the rendered MP4"
+    );
     let stream_info = String::from_utf8_lossy(&probe.stdout);
     anyhow::ensure!(
         stream_info.contains("video")
@@ -216,9 +273,9 @@ duration {:.3}
         );
     }
     let duration = probe_duration(output)?;
-    let expected_minimum = narration_duration.unwrap_or(
-        manifest.scenes.len() as f64 * manifest.frames_per_scene_seconds as f64,
-    ) * 0.90;
+    let expected_minimum = narration_duration
+        .unwrap_or(manifest.scenes.len() as f64 * manifest.frames_per_scene_seconds as f64)
+        * 0.90;
     anyhow::ensure!(
         duration >= expected_minimum,
         "video duration {duration:.2}s is shorter than expected {expected_minimum:.2}s"
@@ -228,17 +285,29 @@ duration {:.3}
 
 /// Burn validated English subtitles into a narrated MP4 and verify the result.
 pub fn assemble_captioned_video(video: &Path, subtitles: &Path, output: &Path) -> Result<PathBuf> {
-    anyhow::ensure!(video.is_file(), "source video does not exist: {}", video.display());
-    anyhow::ensure!(subtitles.is_file(), "subtitle file does not exist: {}", subtitles.display());
+    anyhow::ensure!(
+        video.is_file(),
+        "source video does not exist: {}",
+        video.display()
+    );
+    anyhow::ensure!(
+        subtitles.is_file(),
+        "subtitle file does not exist: {}",
+        subtitles.display()
+    );
     let subtitle_text = fs::read_to_string(subtitles)?;
-    anyhow::ensure!(subtitle_text.contains(" --> "), "subtitle file contains no SRT cues");
+    anyhow::ensure!(
+        subtitle_text.contains(" --> "),
+        "subtitle file contains no SRT cues"
+    );
     ensure_ffmpeg()?;
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;
     }
 
     let subtitle_path = subtitles.canonicalize()?;
-    let escaped = subtitle_path.to_string_lossy()
+    let escaped = subtitle_path
+        .to_string_lossy()
         .replace('\\', "\\\\")
         .replace(':', "\\:")
         .replace('\'', "\\'");
@@ -248,37 +317,95 @@ pub fn assemble_captioned_video(video: &Path, subtitles: &Path, output: &Path) -
     let render = Command::new("ffmpeg")
         .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
         .arg(video)
-        .args(["-vf", &filter, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "copy", "-movflags", "+faststart"])
+        .args([
+            "-vf",
+            &filter,
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a?",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "18",
+            "-c:a",
+            "copy",
+            "-movflags",
+            "+faststart",
+        ])
         .arg(output)
         .output()
         .context("burn subtitles into the narrated video with FFmpeg")?;
     if !render.status.success() {
-        bail!("subtitle assembly failed: {}", String::from_utf8_lossy(&render.stderr));
+        bail!(
+            "subtitle assembly failed: {}",
+            String::from_utf8_lossy(&render.stderr)
+        );
     }
-    anyhow::ensure!(output.is_file() && fs::metadata(output)?.len() > 1024, "assembled video is empty");
+    anyhow::ensure!(
+        output.is_file() && fs::metadata(output)?.len() > 1024,
+        "assembled video is empty"
+    );
     let probe = Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height", "-of", "csv=p=0"])
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,codec_name,width,height",
+            "-of",
+            "csv=p=0",
+        ])
         .arg(output)
         .output()
         .context("probe assembled captioned video")?;
-    anyhow::ensure!(probe.status.success(), "ffprobe could not inspect assembled video");
+    anyhow::ensure!(
+        probe.status.success(),
+        "ffprobe could not inspect assembled video"
+    );
     let streams = String::from_utf8_lossy(&probe.stdout);
-    anyhow::ensure!(streams.contains("video") && streams.contains("h264"), "assembled video has no H.264 video stream: {streams}");
-    anyhow::ensure!(streams.contains("audio"), "assembled narrated video has no audio stream");
-    anyhow::ensure!(probe_duration(output)? > 0.5, "assembled video duration is invalid");
+    anyhow::ensure!(
+        streams.contains("video") && streams.contains("h264"),
+        "assembled video has no H.264 video stream: {streams}"
+    );
+    anyhow::ensure!(
+        streams.contains("audio"),
+        "assembled narrated video has no audio stream"
+    );
+    anyhow::ensure!(
+        probe_duration(output)? > 0.5,
+        "assembled video duration is invalid"
+    );
     Ok(output.to_path_buf())
 }
 
 fn probe_duration(path: &Path) -> Result<f64> {
     let result = Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
         .arg(path)
         .output()
         .context("execute ffprobe to inspect media duration")?;
-    anyhow::ensure!(result.status.success(), "ffprobe could not inspect {}", path.display());
-    let duration = String::from_utf8_lossy(&result.stdout).trim().parse::<f64>()
+    anyhow::ensure!(
+        result.status.success(),
+        "ffprobe could not inspect {}",
+        path.display()
+    );
+    let duration = String::from_utf8_lossy(&result.stdout)
+        .trim()
+        .parse::<f64>()
         .context("ffprobe returned an invalid media duration")?;
-    anyhow::ensure!(duration.is_finite() && duration > 0.0, "invalid media duration");
+    anyhow::ensure!(
+        duration.is_finite() && duration > 0.0,
+        "invalid media duration"
+    );
     Ok(duration)
 }
 
@@ -383,13 +510,32 @@ fn write_ppm_frame(path: &Path, scene: usize, title: &str) -> Result<()> {
     // Connected-node diagram in charcoal and blue. Its topology changes by scene
     // so consecutive scenes are not merely identical copies.
     let topic = title.to_ascii_lowercase();
-    let layout = if ["phish", "email", "credential", "social engineering"].iter().any(|k| topic.contains(k)) {
+    let layout = if ["phish", "email", "credential", "social engineering"]
+        .iter()
+        .any(|k| topic.contains(k))
+    {
         0
-    } else if ["ransom", "encrypt", "malware", "payload"].iter().any(|k| topic.contains(k)) {
+    } else if ["ransom", "encrypt", "malware", "payload"]
+        .iter()
+        .any(|k| topic.contains(k))
+    {
         1
-    } else if ["vulnerab", "exploit", "patch", "cve"].iter().any(|k| topic.contains(k)) {
+    } else if ["vulnerab", "exploit", "patch", "cve"]
+        .iter()
+        .any(|k| topic.contains(k))
+    {
         2
-    } else if ["cloud", "identity", "account", "access", "network", "intrusion"].iter().any(|k| topic.contains(k)) {
+    } else if [
+        "cloud",
+        "identity",
+        "account",
+        "access",
+        "network",
+        "intrusion",
+    ]
+    .iter()
+    .any(|k| topic.contains(k))
+    {
         3
     } else {
         scene % 4
@@ -653,14 +799,32 @@ mod tests {
         fs::write(&script, "Incident detection").expect("script");
         let manifest = generate_whiteboard_assets(&script, &assets).expect("assets");
         let tone = Command::new("ffmpeg")
-            .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "pcm_s16le"])
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=2",
+                "-c:a",
+                "pcm_s16le",
+            ])
             .arg(&audio)
             .output()
             .expect("create sample WAV");
         assert!(tone.status.success());
         animate_whiteboard_scenes(&manifest, &narrated, Some(&audio)).expect("narrated render");
         let probe = Command::new("ffprobe")
-            .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0"])
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type,codec_name",
+                "-of",
+                "csv=p=0",
+            ])
             .arg(&narrated)
             .output()
             .expect("probe narrated video");
@@ -675,9 +839,14 @@ mod tests {
         let dir = tempdir().expect("temporary directory");
         let script = dir.path().join("script.txt");
         let out = dir.path().join("assets");
-        fs::write(&script, "Phishing email attack\nRansomware encryption\nCloud identity access").expect("script");
+        fs::write(
+            &script,
+            "Phishing email attack\nRansomware encryption\nCloud identity access",
+        )
+        .expect("script");
         let manifest = generate_whiteboard_assets(&script, &out).expect("assets");
-        let data: SceneManifest = serde_json::from_slice(&fs::read(manifest).expect("manifest")).expect("json");
+        let data: SceneManifest =
+            serde_json::from_slice(&fs::read(manifest).expect("manifest")).expect("json");
         assert_eq!(data.scenes.len(), 3);
         let first = fs::read(&data.scenes[0].frame).expect("first");
         let second = fs::read(&data.scenes[1].frame).expect("second");

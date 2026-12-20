@@ -84,34 +84,49 @@ fn main() -> Result<()> {
             let manifest = media::generate_whiteboard_assets(&input, &output)?;
             println!("Whiteboard assets created: {}", manifest.display());
         }
-        Commands::AnimateScenes { manifest, output, audio } => {
+        Commands::AnimateScenes {
+            manifest,
+            output,
+            audio,
+        } => {
             let video = media::animate_whiteboard_scenes(&manifest, &output, audio.as_deref())?;
             println!("Animated scene video created: {}", video.display());
         }
         Commands::Narrate {
-            input, output, engine, voice, speed, pitch, neural_speed, model_id, tts_script,
+            input,
+            output,
+            engine,
+            voice,
+            speed,
+            pitch,
+            model_id,
         } => {
             let options = audio::NarrationOptions {
                 engine: &engine,
                 voice: &voice,
                 speed,
                 pitch,
-                neural_speed,
                 model_id: &model_id,
-                tts_script: &tts_script,
             };
             let wav = audio::generate_narration(&input, &output, &options)?;
             println!("Narration WAV created: {}", wav.display());
-            if engine == "neural" {
-                println!("Voice backend: local Indian-English neural TTS ({voice}); model cached after first use.");
+            if engine == "gemini" {
+                println!("Voice backend: Google Gemini TTS ({voice}, model {model_id}); hosted API, requires GEMINI_API_KEY.");
             } else {
-                println!("Voice backend: eSpeak NG ({voice}); synthetic fallback.");
+                println!("Voice backend: eSpeak NG ({voice}); offline synthetic fallback.");
             }
             println!("The supplied recording remains a voice-style reference and is not used as episode audio.");
         }
-        Commands::GenerateSubtitles { input, audio, output } => {
+        Commands::GenerateSubtitles {
+            input,
+            audio,
+            output,
+        } => {
             subtitles::generate_subtitles(&input, &audio, &output)?;
-            println!("English SRT subtitles created and validated: {}", output.display());
+            println!(
+                "English SRT subtitles created and validated: {}",
+                output.display()
+            );
             println!("Timing is estimated from cue word counts and total narration duration.");
         }
         Commands::VerifyStory {
