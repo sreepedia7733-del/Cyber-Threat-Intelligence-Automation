@@ -3,7 +3,11 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
-#[command(name = "cyber-intel", version, about = "Cyber Threat Intelligence Automation")]
+#[command(
+    name = "cyber-intel",
+    version,
+    about = "Cyber Threat Intelligence Automation"
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,
