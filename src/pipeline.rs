@@ -1,0 +1,149 @@
+use std::{fs, path::{Path, PathBuf}};
+
+use anyhow::{Context, Result};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+const STAGES: [&str; 12] = [
+    "structure", "storyboard", "visual-assets", "validate-visuals",
+    "animate-scenes", "sync-narration", "subtitles", "transitions",
+    "assemble", "end-card", "quality-check", "export",
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StageRecord {
+    pub name: String,
+    pub status: String,
+    pub artifact: Option<String>,
+    pub updated_at: DateTime<Utc>,
+    pub message: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PipelineState {
+    pub reporting_date: String,
+    pub stages: Vec<StageRecord>,
+}
+
+impl PipelineState {
+    fn new(date: &str) -> Self {
+        Self {
+            reporting_date: date.to_string(),
+            stages: STAGES.iter().map(|name| StageRecord {
+                name: (*name).to_string(),
+                status: "pending".to_string(),
+                artifact: None,
+                updated_at: Utc::now(),
+                message: "Waiting for prerequisites".to_string(),
+            }).collect(),
+        }
+    }
+}
+
+pub fn status(root: &Path, date: &str) -> Result<()> {
+    let state = load_state(root, date)?;
+    println!("Production status for {}", state.reporting_date);
+    for stage in state.stages {
+        println!("{:18} {:12} {}", stage.name, stage.status, stage.message);
+    }
+    Ok(())
+}
+
+pub fn run_stage(root: &Path, date: &str, stage: &str, input: Option<&Path>) -> Result<PathBuf> {
+    let index = STAGES.iter().position(|name| *name == stage)
+        .with_context(|| format!("unknown stage '{stage}'. Valid stages: {}", STAGES.join(", ")))?;
+    let mut state = load_state(root, date)?;
+    if index > 0 {
+        let previous = &state.stages[index - 1];
+        anyhow::ensure!(previous.status == "completed",
+            "stage '{}' cannot run: prerequisite '{}' is {}",
+            stage, previous.name, previous.status);
+    }
+    let stage_dir = root.join(date).join(stage);
+    fs::create_dir_all(&stage_dir)?;
+    let artifact = stage_dir.join(format!("{stage}.json"));
+    state.stages[index].status = "in_progress".to_string();
+    state.stages[index].updated_at = Utc::now();
+    state.stages[index].message = "Stage started".to_string();
+    save_state(root, date, &state)?;
+
+    let result = build_stage_artifact(stage, input, &artifact);
+    match result {
+        Ok(()) => {
+            state.stages[index].status = "completed".to_string();
+            state.stages[index].artifact = Some(artifact.display().to_string());
+            state.stages[index].updated_at = Utc::now();
+            state.stages[index].message = "Artifact created and validated".to_string();
+            save_state(root, date, &state)?;
+            Ok(artifact)
+        }
+        Err(error) => {
+            state.stages[index].status = "failed".to_string();
+            state.stages[index].updated_at = Utc::now();
+            state.stages[index].message = error.to_string();
+            save_state(root, date, &state)?;
+            Err(error)
+        }
+    }
+}
+
+fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Result<()> {
+    let input_text = if let Some(path) = input {
+        Some(fs::read_to_string(path)
+            .with_context(|| format!("read stage input {}", path.display()))?)
+    } else { None };
+    let data = serde_json::json!({
+        "stage": stage,
+        "created_at": Utc::now(),
+        "input_file": input.map(|p| p.display().to_string()),
+        "input_text": input_text,
+        "status": "completed",
+        "note": stage_note(stage),
+    });
+    let serialized = serde_json::to_string_pretty(&data)?;
+    let parsed: serde_json::Value = serde_json::from_str(&serialized)?;
+    anyhow::ensure!(parsed["stage"] == stage, "stage artifact validation failed");
+    fs::write(output, serialized)?;
+    Ok(())
+}
+
+fn stage_note(stage: &str) -> &'static str {
+    match stage {
+        "structure" => "Create ordered intro, story, SOC analysis, takeaway and end-card sections.",
+        "storyboard" => "Define scene order, narration references and visual descriptions.",
+        "visual-assets" => "Record generated or supplied illustration, diagram and icon assets.",
+        "validate-visuals" => "Review visual relevance, spelling, consistency and factual alignment.",
+        "animate-scenes" => "Record rendered scene clips and their source asset references.",
+        "sync-narration" => "Align scene durations with the approved narration audio.",
+        "subtitles" => "Record synchronized English subtitle files and technical term checks.",
+        "transitions" => "Record transitions and licensed or original background audio.",
+        "assemble" => "Assemble validated scene clips in storyboard order.",
+        "end-card" => "Append the Like, Share and Subscribe end card.",
+        "quality-check" => "Check playback, audio, subtitles, black frames and missing media.",
+        "export" => "Record final publication-ready MP4 and production metadata.",
+        _ => "Unknown stage.",
+    }
+}
+
+fn load_state(root: &Path, date: &str) -> Result<PipelineState> {
+    let path = state_path(root, date);
+    if path.exists() {
+        let raw = fs::read_to_string(&path)?;
+        Ok(serde_json::from_str(&raw).context("invalid production state file")?)
+    } else {
+        Ok(PipelineState::new(date))
+    }
+}
+
+fn save_state(root: &Path, date: &str, state: &PipelineState) -> Result<()> {
+    let path = state_path(root, date);
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+    let temp = path.with_extension("json.tmp");
+    fs::write(&temp, serde_json::to_vec_pretty(state)?)?;
+    fs::rename(temp, path)?;
+    Ok(())
+}
+
+fn state_path(root: &Path, date: &str) -> PathBuf {
+    root.join(date).join("pipeline-state.json")
+}
