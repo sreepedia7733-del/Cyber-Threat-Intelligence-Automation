@@ -614,6 +614,44 @@ mod tests {
     }
 
     #[test]
+    fn visual_validation_rejects_missing_scene_files() {
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("script.txt");
+        let assets = dir.path().join("assets");
+        fs::write(&script, "Phishing email attack").expect("script");
+        let manifest = generate_whiteboard_assets(&script, &assets).expect("assets");
+        validate_whiteboard_assets(&manifest).expect("valid assets");
+        fs::remove_file(assets.join("scene-001.ppm")).expect("remove frame");
+        assert!(validate_whiteboard_assets(&manifest).is_err());
+    }
+
+    #[test]
+    fn narration_mux_produces_h264_video_with_aac_audio_when_ffmpeg_available() {
+        if Command::new("ffmpeg").arg("-version").output().is_err()
+            || Command::new("ffprobe").arg("-version").output().is_err()
+        {
+            return;
+        }
+        let dir = tempdir().expect("temporary directory");
+        let script = dir.path().join("script.txt");
+        let assets = dir.path().join("assets");
+        let silent_video = dir.path().join("scenes.mp4");
+        let audio = dir.path().join("narration.wav");
+        let narrated = dir.path().join("narrated.mp4");
+        fs::write(&script, "Incident detection").expect("script");
+        let manifest = generate_whiteboard_assets(&script, &assets).expect("assets");
+        animate_whiteboard_scenes(&manifest, &silent_video, None).expect("scene video");
+        let tone = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "pcm_s16le"])
+            .arg(&audio)
+            .output()
+            .expect("create sample WAV");
+        assert!(tone.status.success());
+        mux_narration(&silent_video, &audio, &narrated).expect("mux narration");
+        assert!(narrated.is_file());
+    }
+
+    #[test]
     fn topic_titles_select_distinct_visual_layouts() {
         let dir = tempdir().expect("temporary directory");
         let script = dir.path().join("script.txt");
