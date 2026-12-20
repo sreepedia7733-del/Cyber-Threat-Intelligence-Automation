@@ -52,7 +52,6 @@ pub enum Commands {
         #[arg(long)]
         input: Option<PathBuf>,
     },
-
     /// Generate original grid-paper whiteboard SVG and raster scene assets from an approved script.
     WhiteboardAssets {
         #[arg(long)]
@@ -70,7 +69,6 @@ pub enum Commands {
         #[arg(long)]
         audio: Option<PathBuf>,
     },
-
     /// Generate offline narration WAV from an approved English narration script.
     Narrate {
         #[arg(long)]
@@ -83,6 +81,15 @@ pub enum Commands {
         speed: u16,
         #[arg(long, default_value_t = 55)]
         pitch: u8,
+    },
+    /// Generate English SRT captions with timings estimated against the narration duration.
+    GenerateSubtitles {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        audio: PathBuf,
+        #[arg(long, default_value = "output/audio/subtitles.srt")]
+        output: PathBuf,
     },
     /// Mark a candidate verified after an analyst reviews independent evidence.
     VerifyStory {
