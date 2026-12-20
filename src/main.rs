@@ -1,6 +1,7 @@
 mod cli;
 mod config;
 mod pipeline;
+mod media;
 mod research;
 
 use anyhow::{Context, Result};
@@ -77,6 +78,16 @@ fn main() -> Result<()> {
             let artifact = pipeline::run_stage(&root, &date, &stage, input.as_deref())?;
             println!("Stage completed: {}", artifact.display());
         }
+
+        Commands::WhiteboardAssets { input, output } => {
+            let manifest = media::generate_whiteboard_assets(&input, &output)?;
+            println!("Whiteboard assets created: {}", manifest.display());
+        }
+        Commands::AnimateScenes { manifest, output } => {
+            let video = media::animate_whiteboard_scenes(&manifest, &output)?;
+            println!("Animated scene video created: {}", video.display());
+        }
+
         Commands::VerifyStory {
             report,
             story_id,
