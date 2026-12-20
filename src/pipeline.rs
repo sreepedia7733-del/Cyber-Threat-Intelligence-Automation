@@ -126,7 +126,10 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
     };
     if stage == "visual-assets" {
         let script = input.context("visual-assets requires --input <approved-script>")?;
-        let asset_dir = output.parent().context("stage artifact has no parent directory")?.join("assets");
+        let asset_dir = output
+            .parent()
+            .context("stage artifact has no parent directory")?
+            .join("assets");
         let manifest = media::generate_whiteboard_assets(script, &asset_dir)?;
         let record = serde_json::json!({
             "stage": stage,
