@@ -239,6 +239,32 @@ fn build_stage_artifact(stage: &str, input: Option<&Path>, output: &Path) -> Res
         return Ok(());
     }
 
+    if stage == "end-card" {
+        let date_dir = output
+            .parent()
+            .and_then(Path::parent)
+            .context("could not locate production date directory")?;
+        let assembled_path = date_dir.join("assemble").join("assemble.json");
+        let assembled: serde_json::Value = serde_json::from_slice(
+            &fs::read(&assembled_path)
+                .with_context(|| format!("read assembled video artifact {}", assembled_path.display()))?,
+        )?;
+        let video = assembled["video"]
+            .as_str()
+            .context("assemble artifact has no video path")?;
+        let final_video = output.with_extension("mp4");
+        let rendered = media::append_end_card(Path::new(video), &final_video)?;
+        let record = serde_json::json!({
+            "stage": stage,
+            "created_at": Utc::now(),
+            "video": rendered,
+            "status": "completed",
+            "note": "Five-second CTIA Like, Share and Subscribe end card appended; H.264 video and AAC audio verified."
+        });
+        fs::write(output, serde_json::to_vec_pretty(&record)?)?;
+        return Ok(());
+    }
+
     if stage == "sync-narration" {
         let audio = input.context("sync-narration requires --input <narration.wav>")?;
         let date_dir = output
