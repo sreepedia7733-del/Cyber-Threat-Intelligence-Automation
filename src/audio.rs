@@ -26,18 +26,18 @@ pub fn generate_narration(
         fs::remove_file(output).with_context(|| format!("replace {}", output.display()))?;
     }
 
-    match engine {
+    match options.engine {
         "neural" => {
-            anyhow::ensure!((0.5..=1.5).contains(&neural_speed), "neural speed must be between 0.5 and 1.5");
-            anyhow::ensure!(tts_script.is_file(), "neural TTS adapter not found: {}", tts_script.display());
+            anyhow::ensure!((0.5..=1.5).contains(&options.neural_speed), "neural speed must be between 0.5 and 1.5");
+            anyhow::ensure!(options.tts_script.is_file(), "neural TTS adapter not found: {}", options.tts_script.display());
             let python = if cfg!(windows) { "python" } else { "python3" };
             let result = Command::new(python)
-                .arg(tts_script)
+                .arg(options.tts_script)
                 .arg("--input").arg(input)
                 .arg("--output").arg(output)
-                .arg("--model-id").arg(model_id)
-                .arg("--voice").arg(voice)
-                .arg("--speed").arg(neural_speed.to_string())
+                .arg("--model-id").arg(options.model_id)
+                .arg("--voice").arg(options.voice)
+                .arg("--speed").arg(options.neural_speed.to_string())
                 .output()
                 .context("run neural TTS adapter; install requirements-tts.txt first")?;
             if !result.status.success() {
@@ -45,10 +45,10 @@ pub fn generate_narration(
             }
         }
         "espeak-ng" => {
-            anyhow::ensure!((100..=220).contains(&speed), "eSpeak speed must be between 100 and 220 words per minute");
-            anyhow::ensure!(pitch <= 99, "eSpeak pitch must be between 0 and 99");
+            anyhow::ensure!((100..=220).contains(&options.speed), "eSpeak speed must be between 100 and 220 words per minute");
+            anyhow::ensure!(options.pitch <= 99, "eSpeak pitch must be between 0 and 99");
             let result = Command::new("espeak-ng")
-                .args(["-v", voice, "-s", &speed.to_string(), "-p", &pitch.to_string(), "-g", "2", "-w"])
+                .args(["-v", options.voice, "-s", &options.speed.to_string(), "-p", &options.pitch.to_string(), "-g", "2", "-w"])
                 .arg(output)
                 .arg(text.trim())
                 .output()
@@ -85,11 +85,16 @@ mod tests {
         let dir = tempdir().expect("temporary directory");
         let input = dir.path().join("empty.txt");
         fs::write(&input, "  ").expect("script");
-        assert!(generate_narration(
-            &input, &dir.path().join("out.wav"), "espeak-ng", "en-in+f3",
-            155, 55, 1.0, "sulabhkatiyar/indic-tiny-tts-english",
-            Path::new("scripts/neural_tts.py")
-        ).is_err());
+        let options = NarrationOptions {
+            engine: "espeak-ng",
+            voice: "en-in+f3",
+            speed: 155,
+            pitch: 55,
+            neural_speed: 1.0,
+            model_id: "sulabhkatiyar/indic-tiny-tts-english",
+            tts_script: Path::new("scripts/neural_tts.py"),
+        };
+        assert!(generate_narration(&input, &dir.path().join("out.wav"), &options).is_err());
     }
 
     #[test]
@@ -97,11 +102,16 @@ mod tests {
         let dir = tempdir().expect("temporary directory");
         let input = dir.path().join("script.txt");
         fs::write(&input, "Hello").expect("script");
-        assert!(generate_narration(
-            &input, &dir.path().join("out.wav"), "unknown", "female",
-            155, 55, 1.0, "sulabhkatiyar/indic-tiny-tts-english",
-            Path::new("scripts/neural_tts.py")
-        ).is_err());
+        let options = NarrationOptions {
+            engine: "unknown",
+            voice: "female",
+            speed: 155,
+            pitch: 55,
+            neural_speed: 1.0,
+            model_id: "sulabhkatiyar/indic-tiny-tts-english",
+            tts_script: Path::new("scripts/neural_tts.py"),
+        };
+        assert!(generate_narration(&input, &dir.path().join("out.wav"), &options).is_err());
     }
 
     #[test]
@@ -115,9 +125,15 @@ mod tests {
         let input = dir.path().join("script.txt");
         let output = dir.path().join("voice.wav");
         fs::write(&input, "This is a cybersecurity narration test.").expect("script");
-        generate_narration(
-            &input, &output, "espeak-ng", "en-in+f3", 155, 55, 1.0,
-            "sulabhkatiyar/indic-tiny-tts-english", Path::new("scripts/neural_tts.py")
-        ).expect("narration");
+        let options = NarrationOptions {
+            engine: "espeak-ng",
+            voice: "en-in+f3",
+            speed: 155,
+            pitch: 55,
+            neural_speed: 1.0,
+            model_id: "sulabhkatiyar/indic-tiny-tts-english",
+            tts_script: Path::new("scripts/neural_tts.py"),
+        };
+        generate_narration(&input, &output, &options).expect("narration");
     }
 }
