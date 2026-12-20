@@ -109,3 +109,26 @@ cargo run -- run-stage --date 2026-12-19 --stage export
 ## Narration reference audio
 
 The user supplied an energetic Indian English female voice reference. It is intended as a style reference for future narration (clear diction, confident energy and natural emphasis), not as the narration track for every episode. The uploaded MP3 must be placed in the repository's local `assets/voice-reference/` folder by the project owner before a GitHub-hosted workflow can access it. Do not commit it until its redistribution rights are confirmed. The current source-only GitHub file editor cannot upload binary audio.
+
+
+## Real whiteboard assets and FFmpeg scene animation
+
+Install FFmpeg locally (Ubuntu: `sudo apt-get install ffmpeg`; macOS: `brew install ffmpeg`; Windows: install an FFmpeg build and add its `bin` directory to PATH).
+
+Generate original whiteboard assets from an approved script. Each non-empty line becomes a scene (up to 10 scenes); each scene produces an editable SVG and a PPM raster frame on a light grid-paper background with black/grey line art and blue accents:
+
+```bash
+cargo run -- whiteboard-assets --input approved-script.txt --output output/production/assets
+```
+
+Animate the generated frames into an H.264 MP4:
+
+```bash
+cargo run -- animate-scenes --manifest output/production/assets/scene-manifest.json --output output/production/scenes.mp4
+```
+
+The animation command checks that FFmpeg is available, validates the manifest and all frame files, and fails rather than marking success if FFmpeg fails or no MP4 is produced. These commands are real media operations, separate from the still-placeholder generic stage records; integration into the resumable 12-stage state machine and richer per-story illustrations remain in progress.
+
+### CTIA narration voice reference
+
+The supplied ~42-second recording is the style reference for future English narration: energetic and confident Indian English delivery, clear diction, natural pacing, and emphasis on cybersecurity terminology. It is not used as the episode's audio track. The reference file is not stored in GitHub; keep it locally under `assets/voice-reference/` and do not commit it without confirming redistribution rights. A TTS voice that reproduces the reference requires a compatible provider/model and explicit local configuration; the current free, offline renderer does not clone voices.
